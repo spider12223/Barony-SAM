@@ -91,3 +91,4 @@ The call site is marked `S.A.M` and does nothing unless a mod moves an item.
 |---|---|---|
 | `game.cpp` | `SAMAllyItems::tick` | an item move between a player and an ally waits for the next tick, then finishes and fires its event |
 | `menu.cpp` | `SAMAllyItems::onClear` | a new run, a restart in place included, drops the item moves still waiting |
+| `actplayer.cpp` | `SAMMpInput::takeClaimedUse` | a use on your own companion that a mod claimed (`sam_claim_use`) fires `player.on_use_entity` and skips the companion menu; with no claim it returns false at once |

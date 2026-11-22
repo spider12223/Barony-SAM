@@ -1423,6 +1423,14 @@ void Player::Ghost_t::handleActions()
 		}
 	}
 
+	// S.A.M: a mod claimed this use (modifier + use on your own companion), so neither the companion menu nor the rest of the use runs
+	if ( selectedEntity[player.playernum] != nullptr
+		&& SAMMpInput::takeClaimedUse(player.playernum, selectedEntity[player.playernum]) )
+	{
+		selectedEntity[player.playernum] = nullptr;
+		input.consumeBinaryToggle("Use");
+	}
+
 	if ( selectedEntity[player.playernum] != nullptr )
 	{
 		if ( enableFollowerMenu )
@@ -10531,6 +10539,14 @@ void actPlayer(Entity* my)
 					selectedEntity[PLAYER_NUM] = telekinesisTarget;
 					players[PLAYER_NUM]->magic.telekinesisTarget = 0;
 				}
+			}
+
+			// S.A.M: a mod claimed this use (modifier + use on your own companion), so neither the companion menu nor the rest of the use runs
+			if ( selectedEntity[PLAYER_NUM] != nullptr && !telekinesisTarget
+				&& SAMMpInput::takeClaimedUse(PLAYER_NUM, selectedEntity[PLAYER_NUM]) )
+			{
+				selectedEntity[PLAYER_NUM] = nullptr;
+				input.consumeBinaryToggle("Use");
 			}
 
 			if ( selectedEntity[PLAYER_NUM] != NULL )
