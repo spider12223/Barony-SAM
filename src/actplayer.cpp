@@ -37,6 +37,9 @@
 #include "sam_items.hpp"        // "worn_like": a mod mask with its own model sits like a vanilla one
 #include "sam_js_runtime.hpp"
 #include "sam_mp_input.hpp"   // appraisals reported to the host; ghost respawn and party-wipe events
+
+// S.A.M: set only where the Use key selects an entity, so the Show NPC Commands key never counts as a claimed use
+static bool s_samUseSelected[MAXPLAYERS] = {};
 #include "classdescriptions.hpp"
 #include "ui/MainMenu.hpp"
 #include "interface/consolecommand.hpp"
@@ -1421,14 +1424,6 @@ void Player::Ghost_t::handleActions()
 				}
 			}
 		}
-	}
-
-	// S.A.M: a mod claimed this use (modifier + use on your own companion), so neither the companion menu nor the rest of the use runs
-	if ( selectedEntity[player.playernum] != nullptr
-		&& SAMMpInput::takeClaimedUse(player.playernum, selectedEntity[player.playernum]) )
-	{
-		selectedEntity[player.playernum] = nullptr;
-		input.consumeBinaryToggle("Use");
 	}
 
 	if ( selectedEntity[player.playernum] != nullptr )
@@ -10040,6 +10035,7 @@ void actPlayer(Entity* my)
 					}
 
 					selectedEntity[PLAYER_NUM] = entityClicked(&clickedOnGUI, false, PLAYER_NUM, clickType); // using objects
+					s_samUseSelected[PLAYER_NUM] = ( selectedEntity[PLAYER_NUM] != nullptr ); // S.A.M
 					if ( !selectedEntity[PLAYER_NUM] && !clickedOnGUI )
 					{
 						if ( clickType == ENTITY_CLICK_USE )
@@ -10542,7 +10538,9 @@ void actPlayer(Entity* my)
 			}
 
 			// S.A.M: a mod claimed this use (modifier + use on your own companion), so neither the companion menu nor the rest of the use runs
-			if ( selectedEntity[PLAYER_NUM] != nullptr && !telekinesisTarget
+			const bool samViaUse = s_samUseSelected[PLAYER_NUM];
+			s_samUseSelected[PLAYER_NUM] = false;
+			if ( samViaUse && selectedEntity[PLAYER_NUM] != nullptr && !telekinesisTarget
 				&& SAMMpInput::takeClaimedUse(PLAYER_NUM, selectedEntity[PLAYER_NUM]) )
 			{
 				selectedEntity[PLAYER_NUM] = nullptr;
