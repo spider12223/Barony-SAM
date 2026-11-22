@@ -664,7 +664,7 @@ public:
 	Sint32 x, y;       // slot coordinates in item grid
 	Uint32 ownerUid;   // original owner
 	Uint32 interactNPCUid; // if NPC is interacting with item
-	bool forcedPickupByPlayer; // player used interact on NPC with item on floor
+	bool forcedPickupByPlayer = false; // player used interact on NPC with item on floor
 	bool isDroppable; // if item should drop on death
 	bool playerSoldItemToShop = false; // if item was sold to a shopkeeper
 	bool itemHiddenFromShop = false; // if item needs to be hidden in shop view

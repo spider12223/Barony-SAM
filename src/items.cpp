@@ -196,6 +196,8 @@ Item* newItem(const ItemType type, const Status status, const Sint16 beatitude, 
 		exit(1);
 	}
 
+	item->forcedPickupByPlayer = false;   // S.A.M: malloc leaves it as it finds the memory; the AI reads it
+
 	//item->captured_monster = nullptr;
 
 	// add the item to the inventory
