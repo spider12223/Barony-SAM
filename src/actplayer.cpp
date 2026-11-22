@@ -37,15 +37,15 @@
 #include "sam_items.hpp"        // "worn_like": a mod mask with its own model sits like a vanilla one
 #include "sam_js_runtime.hpp"
 #include "sam_mp_input.hpp"   // appraisals reported to the host; ghost respawn and party-wipe events
-
-// S.A.M: set only where the Use key selects an entity, so the Show NPC Commands key never counts as a claimed use
-static bool s_samUseSelected[MAXPLAYERS] = {};
 #include "classdescriptions.hpp"
 #include "ui/MainMenu.hpp"
 #include "interface/consolecommand.hpp"
 #ifdef USE_PLAYFAB
 #include "playfab.hpp"
 #endif
+
+// S.A.M: set only where the Use key selects an entity, so the Show NPC Commands key never counts as a claimed use
+static bool s_samUseSelected[MAXPLAYERS] = {};
 
 bool settings_smoothmouse = false;
 bool usecamerasmoothing = false;

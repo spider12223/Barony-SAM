@@ -91,4 +91,12 @@ The call site is marked `S.A.M` and does nothing unless a mod moves an item.
 |---|---|---|
 | `game.cpp` | `SAMAllyItems::tick` | an item move between a player and an ally waits for the next tick, then finishes and fires its event |
 | `menu.cpp` | `SAMAllyItems::onClear` | a new run, a restart in place included, drops the item moves still waiting |
-| `actplayer.cpp` | `SAMMpInput::takeClaimedUse` | a use on your own companion that a mod claimed (`sam_claim_use`) fires `player.on_use_entity` and skips the companion menu; with no claim it returns false at once |
+
+## Claimed use (unreleased)
+
+A mod can claim Use + a modifier key on a creature that follows the player (`sam_claim_use`). Two edits in `actPlayer`, both marked `S.A.M`. With no claim nothing happens: `takeClaimedUse` returns false at once and the companion menu opens as before.
+
+| file | call | what it is for |
+|---|---|---|
+| `actplayer.cpp` | `s_samUseSelected[PLAYER_NUM] = ...` (right after `entityClicked` in the Use path) | notes that the entity was selected by the Use key, so the Show NPC Commands key, which also fills `selectedEntity`, never counts as a claimed use |
+| `actplayer.cpp` | `SAMMpInput::takeClaimedUse` (just before Show NPC Commands) | reads and clears that flag; a claimed use on your own companion fires `player.on_use_entity` and skips the companion menu |
