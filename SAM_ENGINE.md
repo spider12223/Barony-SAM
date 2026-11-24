@@ -100,3 +100,11 @@ A mod can claim Use + a modifier key on a creature that follows the player (`sam
 |---|---|---|
 | `actplayer.cpp` | `s_samUseSelected[PLAYER_NUM] = ...` (right after `entityClicked` in the Use path) | notes that the entity was selected by the Use key, so the Show NPC Commands key, which also fills `selectedEntity`, never counts as a claimed use |
 | `actplayer.cpp` | `SAMMpInput::takeClaimedUse` (just before Show NPC Commands) | reads and clears that flag; a claimed use on your own companion fires `player.on_use_entity` and skips the companion menu |
+
+## Escape on a mod's window (unreleased)
+
+A mod's modal panel hears Escape as `ui.on_cancel` and closes itself. One edit in `game.cpp`, marked `S.A.M`. With no modal panel `takeEscape` returns false at once, and with a vanilla GUI open (`gui_mode` is not none) the call is not made: Escape works as before.
+
+| file | call | what it is for |
+|---|---|---|
+| `game.cpp` | `SAMUi::takeEscape` (the in-game Escape check, before `closeAllGUIs`) | fires `ui.on_cancel` for each modal panel on the player's screen, clears the Escape key and skips closing the GUIs and the pause for that press |

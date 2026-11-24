@@ -7971,6 +7971,13 @@ int main(int argc, char** argv)
 						{
 							if ( !players[i]->shootmode )
 							{
+								// S.A.M: Escape over a mod's modal panel goes to the mod (ui.on_cancel), not to closeAllGUIs.
+								// Returns false at once with no such panel, and with a vanilla GUI open Barony handles Escape.
+								if ( escapePressed && players[i]->gui_mode == GUI_MODE_NONE && SAMUi::takeEscape(i) )
+								{
+									keystatus[SDLK_ESCAPE] = false;
+									break;
+								}
 								players[i]->closeAllGUIs(CLOSEGUI_ENABLE_SHOOTMODE, CLOSEGUI_CLOSE_ALL);
 								players[i]->characterSheet.attributespage = 0;
 								if (escapePressed) {
