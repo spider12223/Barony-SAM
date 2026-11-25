@@ -103,7 +103,7 @@ A mod can claim Use + a modifier key on a creature that follows the player (`sam
 
 ## Escape on a mod's window (unreleased)
 
-A mod's modal panel hears Escape as `ui.on_cancel` and closes itself. One edit in `game.cpp`, marked `S.A.M`. With no modal panel `takeEscape` returns false at once, and with a vanilla GUI open (`gui_mode` is not none) the call is not made: Escape works as before.
+A mod's modal panel hears Escape as `ui.on_cancel`, and the mod can close it. One edit in `game.cpp`, marked `S.A.M`. With no modal panel `takeEscape` returns false at once, and with a vanilla GUI open (`gui_mode` is not none) the call is not made: Escape works as before.
 
 | file | call | what it is for |
 |---|---|---|
