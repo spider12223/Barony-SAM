@@ -16,6 +16,7 @@
 #include "entity.hpp"
 #ifndef EDITOR
 #include "sam_bodies.hpp" // custom creature bodies on an invisible main entity
+#include "sam_nametags.hpp" // a mod's styled nametag over a creature
 #endif
 #include "player.hpp"
 #include "ui/Frame.hpp"
@@ -2057,6 +2058,53 @@ void temporarilyDisableDithering() {
     ditherDisabledTime = ticks;
 }
 
+#ifndef EDITOR
+// S.A.M: a creature a mod gave a styled nametag (sam_set_monster_nametag). True when S.A.M owns
+// that creature's tags, drawn or not, so the vanilla rules never draw a second name over it.
+// The vanilla tag's own hide rules still apply: line of sight (the sprite dithers out off the
+// camera's vismap before it gets here) and "show player nametags" (skill[3]).
+static bool samDrawStyledNametag(view_t* camera, Entity* tag, Entity* parent, int mode)
+{
+	if ( !SAMNametags::styleFor(parent->getUID()) ) { return false; }
+	const SAMNametags::Style* st = SAMNametags::styleForTag(tag);
+	if ( !st || tag->skill[3] != 0 ) { return true; }
+	if ( !st->everyone && multiplayer != CLIENT )
+	{
+		// only on its leader's own view, as the vanilla tag (a client is sent it only when it leads)
+		Stat* s = parent->getStats();
+		const int leader = (s && s->leader_uid) ? playerEntityMatchesUid(s->leader_uid) : -1;
+		if ( leader >= 0 && (!players[leader]->isLocalPlayer() || camera != &players[leader]->camera()) ) { return true; }
+	}
+	const real_t dx = camera->x * 16.0 - tag->x, dy = camera->y * 16.0 - tag->y;
+	const real_t reach = st->range * 16.0;
+	if ( dx * dx + dy * dy > reach * reach ) { return true; }
+	// the host reads the name live; a client has no Stat for a creature it does not lead
+	Stat* s = multiplayer == CLIENT ? nullptr : parent->getStats();
+	const std::string name = s ? s->name : st->name;
+	if ( name.empty() ) { return true; }
+	glDrawSpriteFromImage(camera, tag, name, mode);
+	if ( st->glow )
+	{
+		// a few motes rising through the tag: the same text sprite, one small glyph each
+		const real_t x = tag->x, y = tag->y, z = tag->z, sc = tag->scalex;
+		const real_t acrossX = -sin(camera->ang), acrossY = cos(camera->ang);
+		for ( int i = 0; i < 3; ++i )
+		{
+			const real_t t = ((ticks + i * 23) % 60) / 60.0;
+			const real_t off = sin(i * 2.4 + ticks * 0.03) * 6.0;
+			tag->x = x + acrossX * off;
+			tag->y = y + acrossY * off;
+			tag->z = z + 2.0 - t * 5.0;
+			tag->scalex = tag->scaley = tag->scalez = sc * 0.5;
+			glDrawSpriteFromImage(camera, tag, "+", mode);
+		}
+		tag->x = x; tag->y = y; tag->z = z;
+		tag->scalex = tag->scaley = tag->scalez = sc;
+	}
+	return true;
+}
+#endif
+
 void drawEntities3D(view_t* camera, int mode)
 {
 #ifndef EDITOR
@@ -2397,6 +2445,7 @@ void drawEntities3D(view_t* camera, int mode)
 #ifndef EDITOR
                 auto parent = uidToEntity(entity->parent);
                 if (parent) {
+                    if ( samDrawStyledNametag(camera, entity, parent, mode) ) { continue; }
                     if (multiplayer == CLIENT) {
 #ifdef USE_FMOD
 #ifndef EDITOR

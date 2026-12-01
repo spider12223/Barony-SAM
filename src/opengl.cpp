@@ -23,6 +23,7 @@
 #include "ui/MainMenu.hpp"
 #ifndef EDITOR
 #include "sam_bodies.hpp" // custom creature body models (draw-site override)
+#include "sam_nametags.hpp" // a styled nametag's font and glow
 #endif
 #include "init.hpp"
 #include "ui/Image.hpp"
@@ -2176,6 +2177,17 @@ void glDrawSpriteFromImage(view_t* camera, Entity* entity, std::string text, int
 	else if (entity->behavior == &actSpriteNametag) {
 		color = entity->skill[1];
 	}
+	const char* font = "fonts/pixel_maz.ttf#32#2";
+	bool glow = false;
+#ifndef EDITOR
+	// S.A.M: a tag a mod styled (sam_set_monster_nametag); its colour is already in skill[1]
+	if ( !useTextAsImgPath && entity->behavior == &actSpriteNametag ) {
+		if ( auto style = SAMNametags::styleForTag(entity) ) {
+			if ( !style->font.empty() ) { font = style->font.c_str(); }
+			glow = style->glow;
+		}
+	}
+#endif
 
     GLfloat w = 0.0;
     GLfloat h = 0.0;
@@ -2196,7 +2208,7 @@ void glDrawSpriteFromImage(view_t* camera, Entity* entity, std::string text, int
     else
     {
 	    auto rendered_text = Text::get(
-            text.c_str(), "fonts/pixel_maz.ttf#32#2",
+            text.c_str(), font,
 		    color, makeColor(0, 0, 0, 255));
 	    auto textureId = rendered_text->getTexID();
 
@@ -2280,7 +2292,9 @@ void glDrawSpriteFromImage(view_t* camera, Entity* entity, std::string text, int
 #else
     const float b = std::max(0.5f, camera->luminance * 4.f);
 #endif
-    const GLfloat factor[4] = { 1.f, 1.f, 1.f, 1.f };
+    // a glowing styled tag pulses softly, once every 1.5 s
+    const GLfloat pulse = glow ? 0.8f + 0.2f * sinf(ticks * 2.f * (float)PI / 75.f) : 1.f;
+    const GLfloat factor[4] = { pulse, pulse, pulse, 1.f };
     GL_CHECK_ERR(glUniform4fv(shader.uniform("uLightFactor"), 1, factor));
     const GLfloat light[4] = { b, b, b, 1.f };
     GL_CHECK_ERR(glUniform4fv(shader.uniform("uLightColor"), 1, light));

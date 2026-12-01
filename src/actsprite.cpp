@@ -20,6 +20,9 @@
 #include "items.hpp"
 #include "player.hpp"
 #include "prng.hpp"
+#ifndef EDITOR
+#include "sam_nametags.hpp" // a styled tag whose creature is gone
+#endif
 
 /*-------------------------------------------------------------------------------
 
@@ -153,6 +156,9 @@ void actSpriteNametag(Entity* my)
 	}
 	else
 	{
+#ifndef EDITOR
+		SAMNametags::tagRemoved(my->parent); // S.A.M: its creature died or left; drop a style it had
+#endif
 		my->flags[INVISIBLE] = true;
 		list_RemoveNode(my->mynode);
 	}
