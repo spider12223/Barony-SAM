@@ -31,6 +31,7 @@
 #include "sam_js_runtime.hpp"
 #include "sam_mp_input.hpp"   // a joiner's "not enough mana" reported to the host
 #include "sam_spells.hpp"     // SAMSpells::scriptName: a custom spell answers with its declared "ns:spell" id
+#include "sam_party.hpp"      // SAMParty::followerLeader: the player a monster follows
 
 void castSpellInit(Uint32 caster_uid, spell_t* spell, bool usingSpellbook, bool usingTome)
 {
@@ -667,6 +668,28 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 		if ( samCancelledLua || SAMJs::lastDispatchCancelled() )
 		{
 			return nullptr;
+		}
+	}
+
+	// S.A.M scripting hook: a monster casts a spell (host side; clients returned above). Monsters
+	// never fizzle, so this is the point the cast goes out. A zap from a wielded magic staff comes
+	// through here too, with the same arguments a monster's own spell has, so it is told apart by
+	// the staff in hand.
+	if ( caster->behavior == &actMonster )
+	{
+		// Limit: a monster holding a staff while casting natively would be skipped; no vanilla caster does that.
+		const bool staffZap = using_magicstaff && !trap && stat && stat->weapon
+			&& itemCategory(stat->weapon) == MAGICSTAFF;
+		if ( !staffZap )
+		{
+			SamEvent samEv;
+			samEv.setName("world.on_monster_spell_cast");
+			samEv.i("uid", (long long)caster->getUID());
+			samEv.i("spell_id", (long long)spell->ID);
+			samEv.s("spell_name", SAMSpells::scriptName(spell->ID));
+			samEv.i("target_uid", (long long)caster->monsterTarget);
+			samEv.i("leader", (long long)SAMParty::followerLeader(caster));
+			samEv.fire();
 		}
 	}
 
