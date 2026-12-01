@@ -1948,6 +1948,22 @@ void spell_changeHealth(Entity* entity, int amount, bool overdrewFromHP, bool do
 	}
 }
 
+void samFireMonsterHealed(Entity* healed, int amount, Entity* healer, const char* source)
+{
+	// Host only (clients do not run the heal). Players have their own events, so only creatures here.
+	if ( !healed || amount <= 0 || multiplayer == CLIENT || healed->behavior != &actMonster )
+	{
+		return;
+	}
+	SamEvent samEv;
+	samEv.setName("world.on_monster_healed");
+	samEv.i("uid", (long long)healed->getUID());
+	samEv.i("amount", (long long)amount);
+	samEv.i("healer_uid", (long long)(healer ? healer->getUID() : 0));
+	samEv.s("source", source);
+	samEv.fire();
+}
+
 spell_t* getSpellFromItem(const int player, Item* item, bool usePlayerInventory)
 {
 	spell_t* spell = nullptr;

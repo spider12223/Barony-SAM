@@ -7095,6 +7095,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 							if ( heal > 0 )
 							{
 								spawnDamageGib(entity, -heal, DamageGib::DMG_HEAL, DamageGibDisplayType::DMG_GIB_NUMBER, true);
+								samFireMonsterHealed(entity, heal, caster, "spell");
 							}
 							playSoundEntity(entity, 168, 128);
 							spawnMagicEffectParticles(entity->x, entity->y, entity->z, 169);
@@ -7137,6 +7138,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 								if ( heal > 0 )
 								{
 									spawnDamageGib(entity, -heal, DamageGib::DMG_HEAL, DamageGibDisplayType::DMG_GIB_NUMBER, true);
+									samFireMonsterHealed(entity, heal, caster, "spell");
 								}
 								playSoundEntity(entity, 168, 128);
 								spawnMagicEffectParticles(entity->x, entity->y, entity->z, 169);
