@@ -7183,7 +7183,9 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 
 			if ( caster->behavior == &actMonster )
 			{
+				const int samOldHP = caster->getHP();
 				spell_changeHealth(caster, element->getDamage());
+				samFireMonsterHealed(caster, caster->getHP() - samOldHP, caster, "spell");
 			}
 
 			//playSoundEntity(caster, 168, 128);
