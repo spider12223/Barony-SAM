@@ -9357,6 +9357,10 @@ void doNewGame(bool makeHighscore) {
 										FollowerMenu[c].recentEntity = monster;
 									}
 								}
+								else if ( SAMParty::isMember(tempStats) )
+								{
+									SAMParty::keepWaiting(tempStats->copyStats(), c); // S.A.M: no room beside its leader: it waits another floor
+								}
 							}
 							if ( gyrobotEntity && !allyRobotNodes.empty() )
 							{
@@ -9391,6 +9395,15 @@ void doNewGame(bool makeHighscore) {
 										}
 									}
 								}
+							}
+						}
+						else
+						{
+							// S.A.M: a party member whose leader is not in this game waits for the next floor
+							for ( node_t* node = tempFollowers->first; node; node = node->next )
+							{
+								Stat* tempStats = (Stat*)node->element;
+								if ( SAMParty::isMember(tempStats) ) { SAMParty::keepWaiting(tempStats->copyStats(), c); }
 							}
 						}
 					}
