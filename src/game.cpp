@@ -49,6 +49,7 @@
 #include "sam_net.hpp"   // S.A.M: multiplayer channels (tick / clear)
 #include "sam_mp_input.hpp" // S.A.M: revive answers on the level change, leave events, input polling
 #include "sam_mp_entities.hpp" // S.A.M: per-floor replication tables for script-made entities
+#include "sam_nametags.hpp" // S.A.M: a follower's styled nametag crosses the floor with it
 #include "sam_lua_runtime.hpp"
 #include "sam_items.hpp"       // SAMItems::drainDestroyQueue (deferred item destruction)
 #include "sam_event.hpp"      // SamEvent: one build, both runtimes
@@ -2068,6 +2069,7 @@ void gameLogic(void)
 									newNode->element = followerStats->copyStats();
 									newNode->deconstructor = &statDeconstructor;
 									newNode->size = sizeof(followerStats);
+									SAMNametags::followerLeaving(follower, (Stat*)newNode->element); // S.A.M: a styled nametag goes with it
 								}
 							}
 						}
@@ -2601,6 +2603,8 @@ void gameLogic(void)
                                         nametag->skill[0] = c;
                                         nametag->skill[1] = playerColor(c, colorblind_lobby, true);
                                     }
+									// S.A.M: its styled nametag, after the engine's own tag so that one is restyled
+									SAMNametags::followerArrived(tempStats, monster);
 
 									if ( !FollowerMenu[c].recentEntity && players[c]->isLocalPlayer() )
 									{
