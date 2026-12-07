@@ -19531,6 +19531,9 @@ failed:
 			initClass(slot);
 		} else if (d.on) {
 			d.on = false;
+			if (!client_disconnected[slot]) {
+				return; // a player already took the slot: their own character came with them
+			}
 			stats[slot]->clearStats();
 			stats[slot]->playerRace = d.race;
 			stats[slot]->sex = d.sex;
