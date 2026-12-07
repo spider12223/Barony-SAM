@@ -2095,7 +2095,7 @@ static bool samDrawStyledNametag(view_t* camera, Entity* tag, Entity* parent, in
 			tag->x = x + acrossX * off;
 			tag->y = y + acrossY * off;
 			tag->z = z + 2.0 - t * 5.0;
-			tag->scalex = tag->scaley = tag->scalez = sc * 0.5;
+			tag->scalex = tag->scaley = tag->scalez = sc * 0.5 * st->glowSize;
 			glDrawSpriteFromImage(camera, tag, "+", mode);
 		}
 		tag->x = x; tag->y = y; tag->z = z;
