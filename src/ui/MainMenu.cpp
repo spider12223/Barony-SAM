@@ -19500,7 +19500,48 @@ failed:
 		}
 	}
 
+	// S.A.M (unreleased): a mod card's preview dresses the slot's own lobby character, which every
+	// lobby builds for an empty slot and only hides. The slot's character is kept to put back.
+	struct SamDressedSlot {
+		bool on = false;
+		int race = 0, cls = 0, appearance = 0;
+		sex_t sex = sex_t::MALE;
+	};
+	static SamDressedSlot samDressed[MAXPLAYERS];
+
+	static void samDressSlot(int slot) {
+		if (slot <= 0 || slot >= MAXPLAYERS || !stats[slot]) {
+			return;
+		}
+		const auto& pv = SAMLobby::card(slot).preview;
+		auto& d = samDressed[slot];
+		if (SAMLobby::isClaimed(slot) && pv.on && pv.raceNum >= 0 && pv.classNum >= 0) {
+			if (!d.on) {
+				d.on = true;
+				d.race = stats[slot]->playerRace;
+				d.sex = stats[slot]->sex;
+				d.appearance = stats[slot]->stat_appearance;
+				d.cls = client_classes[slot];
+			}
+			stats[slot]->clearStats();
+			stats[slot]->playerRace = pv.raceNum;
+			stats[slot]->sex = pv.female ? sex_t::FEMALE : sex_t::MALE;
+			stats[slot]->stat_appearance = pv.raceNum == RACE_HUMAN ? pv.appearance : 0;
+			client_classes[slot] = pv.classNum;
+			initClass(slot);
+		} else if (d.on) {
+			d.on = false;
+			stats[slot]->clearStats();
+			stats[slot]->playerRace = d.race;
+			stats[slot]->sex = d.sex;
+			stats[slot]->stat_appearance = d.appearance;
+			client_classes[slot] = d.cls;
+			initClass(slot);
+		}
+	}
+
 	static void samSlotChanged(int slot) {
+		samDressSlot(slot);
 		if (!main_menu_frame || !main_menu_frame->findFrame("lobby")) {
 			return;
 		}
@@ -20337,7 +20378,8 @@ failed:
 					if (loadingsavegame) {
 					    widget.setInvisible(playerSlotsLocked[index]);
 					} else {
-					    widget.setInvisible(!isPlayerSignedIn(index));
+					    widget.setInvisible(!isPlayerSignedIn(index)
+					        && !(index > 0 && SAMLobby::isClaimed(index) && samDressed[index].on)); // S.A.M: a card's preview
 					}
 				}
 				});
@@ -21448,6 +21490,7 @@ failed:
 		// S.A.M: last, so a mod's card lands on stones that exist. Host: lobby.on_lobby_opened.
 		// Client: say hello, so the host sends its cards.
 		SAMParty::lobbyOpened();
+		for (auto& d : samDressed) { d = SamDressedSlot(); } // a new lobby re-rolled every empty slot
 		SAMLobby::lobbyOpened(loadingsavegame != 0);
 	}
 
