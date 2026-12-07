@@ -159,6 +159,7 @@ list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_spells.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_models.cpp" # custom .vox models — game only (needs GL: generateVBOs)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_bodies.cpp" # custom creature body models — game only (draw-site override)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_colors.cpp" # a mod's colour on an entity -- game only (draw-site hooks and net code)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_backup.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_test.cpp" # -samtest: run a mod's own tests unattended -- game only (needs Mods::loadMods and mainloop)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_lua_runtime.cpp"

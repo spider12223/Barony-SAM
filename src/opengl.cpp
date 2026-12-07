@@ -24,6 +24,7 @@
 #ifndef EDITOR
 #include "sam_bodies.hpp" // custom creature body models (draw-site override)
 #include "sam_nametags.hpp" // a styled nametag's font and glow
+#include "sam_colors.hpp" // a mod's colour on an entity (sam_set_entity_color)
 #endif
 #include "init.hpp"
 #include "ui/Image.hpp"
@@ -893,6 +894,9 @@ static void uploadLightUniforms(view_t* camera, Shader& shader, Entity* entity, 
                 hsv.x = time * amp + 240;
                 HSVtoRGB(&remap.z, &hsv); // blue
             }
+#endif
+#ifndef EDITOR
+            SAMColors::remapModel(entity, (float*)&remap); // S.A.M: sam_set_entity_color
 #endif
             GL_CHECK_ERR(glUniformMatrix4fv(shader.uniform("uColorRemap"), 1, false, (float*)&remap));
         }
@@ -2125,6 +2129,19 @@ void glDrawSprite(view_t* camera, Entity* entity, int mode)
     } else {
         uploadLightUniforms(camera, shader, entity, mode, false);
     }
+
+#ifndef EDITOR
+    // S.A.M: a sprite whose parent a mod coloured (its flames) is washed toward the colour
+    if ( mode == REALCOLORS )
+    {
+        GLfloat samFactor[4], samAdd[4];
+        if ( SAMColors::spriteLook(entity, samFactor, samAdd) )
+        {
+            GL_CHECK_ERR(glUniform4fv(shader.uniform("uLightFactor"), 1, samFactor));
+            GL_CHECK_ERR(glUniform4fv(shader.uniform("uColorAdd"), 1, samAdd));
+        }
+    }
+#endif
 
     if ( transparentDisableDepthBuffer )
     {
