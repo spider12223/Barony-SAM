@@ -19700,14 +19700,17 @@ failed:
 
 		const int pos = (Frame::virtualScreenX / 8) * (index * 2 + 1);
 		card = lobby->addFrame((std::string("card") + std::to_string(index)).c_str());
-		card->setSize(SDL_Rect{pos - 280 / 2, Frame::virtualScreenY - 146 - 100, 280, 146});
+		// S.A.M: a card's note is a strip of short lines under the stone, in the space below it.
+		const int noteLines = (int)samCard.note.size();
+		const int noteH = noteLines > 0 ? 8 + 16 * noteLines : 0;
+		card->setSize(SDL_Rect{pos - 280 / 2, Frame::virtualScreenY - 146 - 100, 280, 146 + noteH});
 		card->setActualSize(SDL_Rect{0, 0, card->getSize().w, card->getSize().h});
 		card->setColor(0);
 		card->setBorder(0);
 
 		// The empty-slot backdrop, so checkReadyStates counts no human in this slot.
 		(void)card->addImage(
-			card->getActualSize(),
+			SDL_Rect{0, 0, 280, 146},
 			0xffffffff,
 			"*images/ui/Main Menus/Play/PlayerCreation/UI_Invite_Window00.png",
 			"backdrop"
@@ -19755,6 +19758,19 @@ failed:
 				}
 			}
 			y += 18;
+		}
+
+		if (noteLines > 0) {
+			auto strip = card->addFrame("sam_note");
+			strip->setSize(SDL_Rect{16, 146, 248, noteH});
+			strip->setActualSize(SDL_Rect{0, 0, 248, noteH});
+			strip->setColor(makeColor(20, 12, 8, 200));
+			strip->setBorder(0);
+			for (int l = 0; l < noteLines; ++l) {
+				auto line = addSamCardText(strip, std::string("sam_note") + std::to_string(l),
+					samCard.note[l].c_str(), SDL_Rect{0, 4 + l * 16, 248, 16});
+				line->setColor(l == 0 ? makeColor(230, 200, 140, 255) : makeColor(190, 160, 120, 255));
+			}
 		}
 	}
 
