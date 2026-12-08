@@ -25,6 +25,7 @@
 #include "sam_bodies.hpp" // custom creature body models (draw-site override)
 #include "sam_nametags.hpp" // a styled nametag's font and glow
 #include "sam_colors.hpp" // a mod's colour on an entity (sam_set_entity_color)
+#include "sam_party.hpp" // party members keep their own colours
 #endif
 #include "init.hpp"
 #include "ui/Image.hpp"
@@ -797,6 +798,17 @@ static ConsoleVariable<Vector4> cvar_color_force_shield("/color_force_shield", V
 static ConsoleVariable<Vector4> cvar_color_reflector_shield("/color_reflector_shield", Vector4{ 0.8, 0.8, 0.0, 0.f });
 #endif
 
+// S.A.M: a party member (sam_party_spawn) is drawn like the player it stands in for, so it and its
+// limbs and gear keep their own colours instead of taking the ally colour swap below.
+static bool samKeepsOwnColours(Entity* entity) {
+#ifndef EDITOR
+    Entity* body = entity->behavior == &actMonster ? entity : uidToEntity(entity->parent);
+    return body && SAMParty::takesOrdersFreely(body);
+#else
+    return false;
+#endif
+}
+
 static void uploadLightUniforms(view_t* camera, Shader& shader, Entity* entity, int mode, bool remap) {
     const float cameraPos[4] = {(float)camera->x * 32.f, -(float)camera->z, (float)camera->y * 32.f, 1.f};
     GL_CHECK_ERR(glUniform4fv(shader.uniform("uCameraPos"), 1, cameraPos));
@@ -821,7 +833,7 @@ static void uploadLightUniforms(view_t* camera, Shader& shader, Entity* entity, 
                 remap.z.y = 1.f / 3.f;
                 remap.z.z = 1.f / 3.f;
             }
-            else if (entity->flags[USERFLAG2]) {
+            else if (entity->flags[USERFLAG2] && !samKeepsOwnColours(entity)) {
                 if ((entity->behavior != &actMonster /*&& entity->noColorChangeAllyLimb < 0.01*/) 
                     || monsterChangesColorWhenAlly(nullptr, entity)) {
                     // certain allies use G/B/R color map
