@@ -19703,14 +19703,15 @@ failed:
 		// S.A.M: a card's note is a strip of short lines under the stone, in the space below it.
 		const int noteLines = (int)samCard.note.size();
 		const int noteH = noteLines > 0 ? 8 + 16 * noteLines : 0;
-		card->setSize(SDL_Rect{pos - 280 / 2, Frame::virtualScreenY - 146 - 100, 280, 146 + noteH});
+		const int ox = noteLines > 0 ? 40 : 0;   // a note line is as long as a row's text, wider than the stone
+		card->setSize(SDL_Rect{pos - 280 / 2 - ox, Frame::virtualScreenY - 146 - 100, 280 + ox * 2, 146 + noteH});
 		card->setActualSize(SDL_Rect{0, 0, card->getSize().w, card->getSize().h});
 		card->setColor(0);
 		card->setBorder(0);
 
 		// The empty-slot backdrop, so checkReadyStates counts no human in this slot.
 		(void)card->addImage(
-			SDL_Rect{0, 0, 280, 146},
+			SDL_Rect{ox, 0, 280, 146},
 			0xffffffff,
 			"*images/ui/Main Menus/Play/PlayerCreation/UI_Invite_Window00.png",
 			"backdrop"
@@ -19720,7 +19721,7 @@ failed:
 			auto title = card->addField("sam_title", SAMLobby::MAX_TITLE + 1);
 			title->setFont(smallfont_outline);
 			title->setText(samCard.title.c_str());
-			title->setSize(SDL_Rect{40, 24, 200, 20});
+			title->setSize(SDL_Rect{40 + ox, 24, 200, 20});
 			title->setColor(playerColor(index, colorblind_lobby, false));
 			title->setBackgroundColor(makeColor(52, 30, 22, 255));
 			title->setBackgroundSelectAllColor(makeColor(52, 30, 22, 255));
@@ -19734,7 +19735,7 @@ failed:
 				SAMLobby::cardInput(samSlotOf(field), "title", "text", field.getText());
 			});
 		} else {
-			auto title = addSamCardText(card, "sam_title", samCard.title.c_str(), SDL_Rect{40, 24, 200, 20});
+			auto title = addSamCardText(card, "sam_title", samCard.title.c_str(), SDL_Rect{40 + ox, 24, 200, 20});
 			title->setColor(playerColor(index, colorblind_lobby, false));
 		}
 
@@ -19743,18 +19744,18 @@ failed:
 			const auto& row = samCard.rows[r];
 			const std::string id = std::string("sam_row") + std::to_string(r);
 			if (!host || row.kind == SAMLobby::Row::Kind::Text) {
-				(void)addSamCardText(card, id, row.text.c_str(), SDL_Rect{20, y, 240, 16});
+				(void)addSamCardText(card, id, row.text.c_str(), SDL_Rect{20 + ox, y, 240, 16});
 			} else if (row.kind == SAMLobby::Row::Kind::Cycle) {
-				(void)addSamCardButton(card, id + "_prev", "<", SDL_Rect{40, y, 22, 16}, samPack(index, r, samSubPrev));
-				(void)addSamCardText(card, id, row.text.c_str(), SDL_Rect{64, y, 152, 16});
-				(void)addSamCardButton(card, id + "_next", ">", SDL_Rect{218, y, 22, 16}, samPack(index, r, samSubNext));
+				(void)addSamCardButton(card, id + "_prev", "<", SDL_Rect{40 + ox, y, 22, 16}, samPack(index, r, samSubPrev));
+				(void)addSamCardText(card, id, row.text.c_str(), SDL_Rect{64 + ox, y, 152, 16});
+				(void)addSamCardButton(card, id + "_next", ">", SDL_Rect{218 + ox, y, 22, 16}, samPack(index, r, samSubNext));
 			} else {
 				const int count = std::max(1, (int)row.buttons.size());
 				const int gap = 4;
 				const int width = (200 - gap * (count - 1)) / count;
 				for (int b = 0; b < (int)row.buttons.size(); ++b) {
 					(void)addSamCardButton(card, id + "_b" + std::to_string(b), row.labels[b].c_str(),
-						SDL_Rect{40 + b * (width + gap), y, width, 16}, samPack(index, r, b));
+						SDL_Rect{40 + ox + b * (width + gap), y, width, 16}, samPack(index, r, b));
 				}
 			}
 			y += 18;
@@ -19762,13 +19763,13 @@ failed:
 
 		if (noteLines > 0) {
 			auto strip = card->addFrame("sam_note");
-			strip->setSize(SDL_Rect{16, 146, 248, noteH});
-			strip->setActualSize(SDL_Rect{0, 0, 248, noteH});
+			strip->setSize(SDL_Rect{4, 146, 272 + ox * 2, noteH});
+			strip->setActualSize(SDL_Rect{0, 0, 272 + ox * 2, noteH});
 			strip->setColor(makeColor(20, 12, 8, 200));
 			strip->setBorder(0);
 			for (int l = 0; l < noteLines; ++l) {
 				auto line = addSamCardText(strip, std::string("sam_note") + std::to_string(l),
-					samCard.note[l].c_str(), SDL_Rect{0, 4 + l * 16, 248, 16});
+					samCard.note[l].c_str(), SDL_Rect{0, 4 + l * 16, 272 + ox * 2, 16});
 				line->setColor(l == 0 ? makeColor(230, 200, 140, 255) : makeColor(190, 160, 120, 255));
 			}
 		}
