@@ -2085,18 +2085,45 @@ static bool samDrawStyledNametag(view_t* camera, Entity* tag, Entity* parent, in
 	glDrawSpriteFromImage(camera, tag, name, mode);
 	if ( st->glow )
 	{
-		// a few motes rising through the tag: the same text sprite, one small glyph each
+		// A few motes rising straight up through the tag, each drifting a little and shrinking
+		// as it goes; partway up, each throws two small sparks that fly off and fade. A mote is
+		// the mod's glow_image when it has one, else a "+" in the tag's own font.
 		const real_t x = tag->x, y = tag->y, z = tag->z, sc = tag->scalex;
 		const real_t acrossX = -sin(camera->ang), acrossY = cos(camera->ang);
-		for ( int i = 0; i < 3; ++i )
+		const bool image = !st->glowImage.empty();
+		auto mote = [&](real_t across, real_t up, real_t size) {
+			tag->x = x + acrossX * across;
+			tag->y = y + acrossY * across;
+			tag->z = z + up;
+			tag->scalex = tag->scaley = tag->scalez = size;
+			if ( image ) { glDrawSpriteFromImage(camera, tag, st->glowImage, mode, true); }
+			else { glDrawSpriteFromImage(camera, tag, "+", mode); }
+		};
+		constexpr int MOTES = 3, LIFE = 60;
+		for ( int i = 0; i < MOTES; ++i )
 		{
-			const real_t t = ((ticks + i * 23) % 60) / 60.0;
-			const real_t off = sin(i * 2.4 + ticks * 0.03) * 6.0;
-			tag->x = x + acrossX * off;
-			tag->y = y + acrossY * off;
-			tag->z = z + 2.0 - t * 5.0;
-			tag->scalex = tag->scaley = tag->scalez = sc * 0.5 * st->glowSize;
-			glDrawSpriteFromImage(camera, tag, "+", mode);
+			const Uint32 age = ticks + i * 23;
+			const real_t t = (age % LIFE) / (real_t)LIFE;
+			const Uint32 cycle = age / LIFE;
+			// each rise starts at its own place across the tag and drifts at most 1 unit
+			const real_t lane = ((cycle * 7 + i * 3) % 5 - 2) * 2.5;
+			const real_t across = lane + sin(i * 2.4 + ticks * 0.02) * 1.0;
+			const real_t up = 2.0 - t * 6.0;
+			const real_t size = sc * 0.5 * st->glowSize * (1.0 - 0.4 * t);
+			mote(across, up, size);
+			// the sparks: thrown at 35% of the rise, gone by 65%
+			constexpr real_t SPARK_FROM = 0.35, SPARK_SPAN = 0.30;
+			if ( t < SPARK_FROM || t >= SPARK_FROM + SPARK_SPAN ) { continue; }
+			const real_t s = (t - SPARK_FROM) / SPARK_SPAN;
+			for ( int k = 0; k < 2; ++k )
+			{
+				const real_t side = k == 0 ? -1.0 : 1.0;
+				const real_t angle = 0.5 + ((cycle * 13 + i * 5 + k * 3) % 7) * 0.12;   // radians above level
+				const real_t reach = 4.0 * s;
+				mote(across + side * cos(angle) * reach,
+					up - sin(angle) * reach + s * s * 1.5,   // z falls as it rises: up and out, then dropping a little
+					size * 0.4 * (1.0 - s));
+			}
 		}
 		tag->x = x; tag->y = y; tag->z = z;
 		tag->scalex = tag->scaley = tag->scalez = sc;
