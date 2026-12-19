@@ -108,3 +108,14 @@ A mod's modal panel hears Escape as `ui.on_cancel`, and the mod can close it. On
 | file | call | what it is for |
 |---|---|---|
 | `game.cpp` | `SAMUi::takeEscape` (the in-game Escape check, before `closeAllGUIs`) | fires `ui.on_cancel` for each modal panel on the player's screen, clears the Escape key and skips closing the GUIs and the pause for that press |
+
+## Monster tactics (unreleased)
+
+A mod can tell one creature to keep a distance, walk closer from too far, or retreat when hurt (`sam_set_monster_tactics`). All edits are marked `S.A.M`. A creature no mod named gets `Move::NONE` and takes Barony's own path.
+
+| file | call | what it is for |
+|---|---|---|
+| `actmonster.cpp` | `SAMMonsters::tacticalMove`, `stepBack` (the attack walk: the chase test, the back-away test and the facing code) | step back, stay or walk closer; it keeps facing its target |
+| `actmonster.cpp` | `SAMMonsters::noteOrder` (end of `monsterAllySendCommand`) | remembers wait or move, which both end in the DEFEND state, and an attack order that was taken |
+| `entity.cpp` | `SAMMonsters::retreatsNow` (`shouldRetreat`, just before the player-leader check) | `retreat_below`, which also works on a follower |
+| `entity.cpp` | `SAMMonsters::forgetTactics` (`~Entity`) | drops what was set for a creature that is gone |

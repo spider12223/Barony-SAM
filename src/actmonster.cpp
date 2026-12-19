@@ -6533,6 +6533,9 @@ timeToGoAgain:
 								chaseRange = TOUCHRANGE;
 							}
 
+							// S.A.M: a distance a mod asked this creature to keep (sam_set_monster_tactics); NONE without one
+							const SAMMonsters::Move samMove = SAMMonsters::tacticalMove(my, myStats, entity, rangedWeaponDistance);
+
 							if ( monsterIsImmobileTurret(my, myStats) || myStats->getEffectActive(EFF_ROOTED) )
 							{
 								// this is just so that the monster rotates. it doesn't actually move
@@ -6554,9 +6557,10 @@ timeToGoAgain:
 									my->flags[PASSABLE] = flag;
 								}
 							}
-							else if ( !myStats->getEffectActive(EFF_KNOCKBACK) && 
+							else if ( samMove == SAMMonsters::Move::APPROACH
+								|| (samMove == SAMMonsters::Move::NONE && !myStats->getEffectActive(EFF_KNOCKBACK) && 
 								((dist > chaseRange && !hasrangedweapon && !my->shouldRetreat(*myStats))
-									|| (hasrangedweapon && dist > rangedWeaponDistance)) )
+									|| (hasrangedweapon && dist > rangedWeaponDistance))) )
 							{
 								if ( my->shouldRetreat(*myStats) )
 								{
@@ -6777,7 +6781,12 @@ timeToGoAgain:
 							}
 							else
 							{
-								if ( my->backupWithRangedWeapon(*myStats, dist, hasrangedweapon) || my->shouldRetreat(*myStats) )
+								if ( samMove == SAMMonsters::Move::BACK )
+								{
+									SAMMonsters::stepBack(my, tangent, .045 * (myDex + 10) * weightratio * .5);
+								}
+								else if ( samMove == SAMMonsters::Move::NONE
+									&& (my->backupWithRangedWeapon(*myStats, dist, hasrangedweapon) || my->shouldRetreat(*myStats)) )
 								{
 									// injured monsters or monsters with ranged weapons back up
 									if ( myStats->type == LICH_ICE )
@@ -6925,6 +6934,10 @@ timeToGoAgain:
 								real_t tempVelY = sin(tangent2) * .045 * (myDex + 10) * weightratio;
 								// override if we're strafing, keep facing the target
 								dir = my->yaw - atan2(tempVelY, tempVelX);
+							}
+							else if ( samMove != SAMMonsters::Move::NONE )
+							{
+								dir = my->yaw - tangent;   // S.A.M: stepping back or holding, it keeps facing its target
 							}
 							else if ( previousBackupWithRangedWeapon || previousShouldRetreat )
 							{
@@ -13278,6 +13291,7 @@ void Entity::monsterAllySendCommand(int command, int destX, int destY, Uint32 ui
 	}
 	serverUpdateEntitySkill(this, 43);
 	//messagePlayer(0, "received: %d", command);
+	SAMMonsters::noteOrder(this, command, uid);   // S.A.M: sam_party_get_info tells a mod the order
 }
 
 bool Entity::monsterAllySetInteract()
