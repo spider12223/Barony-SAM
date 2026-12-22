@@ -153,6 +153,9 @@ void actSpriteNametag(Entity* my)
 				my->z += parent->focalz / 2;
 			}
 		}
+#ifndef EDITOR
+		if ( auto style = SAMNametags::styleForTag(my) ) { my->z -= style->height; } // S.A.M: a styled tag's own height
+#endif
 	}
 	else
 	{
