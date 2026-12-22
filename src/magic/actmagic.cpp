@@ -8677,6 +8677,7 @@ void actParticleAestheticOrbit(Entity* my)
 							fx->focalz = my->focalz;
 							if ( my->skill[1] == PARTICLE_EFFECT_FLAMES_BURNING )
 							{
+								fx->parent = my->parent; // S.A.M: names what burns, for its flame colour (sam_set_entity_color)
 								fx->scalex = 0.5;
 								fx->scaley = fx->scalex;
 								fx->scalez = fx->scalex;
