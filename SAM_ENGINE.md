@@ -130,3 +130,4 @@ A mod can mark an item in an ally's pockets as only carried (`sam_monster_keep_i
 | `items.cpp` | `samItemKept` in `itemNodeInInventory`, `spellbookNodeInInventory`, `getRangedWeaponItemNodeInInventory`, `getMeleeWeaponItemNodeInInventory` | the searches every creature uses to pick something from its pockets skip a kept item |
 | `monster_automaton.cpp` | `samItemKept` in `automatonRecycleItem` | an automaton does not melt it |
 | `entity.cpp` | `samItemKept` in `monsterHasSpellbook` | a kept book is not one it knows |
+| `magic/magic.cpp` | `samItemKept` in `spellEffectPolymorph` | a polymorphed ally gets new copies of its items; a kept one stays kept |

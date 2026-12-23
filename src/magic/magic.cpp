@@ -2331,6 +2331,7 @@ Entity* spellEffectPolymorph(Entity* target, Entity* parent, bool fromMagicSpell
 				if ( targetStats->type != SHOPKEEPER || (targetStats->type == SHOPKEEPER && local_rng.rand() % 2) )
 				{
 					Item* copiedItem = newItem(item->type, item->status, item->beatitude, item->count, item->appearance, item->identified, &summonedStats->inventory);
+					if ( copiedItem && samItemKept(item) ) { copiedItem->x = item->x; copiedItem->y = item->y; }   // S.A.M: still only carried
 				}
 				if ( item->node )
 				{
