@@ -131,3 +131,67 @@ A mod can mark an item in an ally's pockets as only carried (`sam_monster_keep_i
 | `monster_automaton.cpp` | `samItemKept` in `automatonRecycleItem` | an automaton does not melt it |
 | `entity.cpp` | `samItemKept` in `monsterHasSpellbook` | a kept book is not one it knows |
 | `magic/magic.cpp` | `samItemKept` in `spellEffectPolymorph` | a polymorphed ally gets new copies of its items; a kept one stays kept |
+
+## Monster spell casts and healing (unreleased)
+
+Two events for mods, sent by the host only. With no script loaded nothing listens.
+
+| file | call | what it is for |
+|---|---|---|
+| `magic/castSpell.cpp` | `world.on_monster_spell_cast` (in `castSpell`, once the cast goes out) | a monster casts a spell; a zap from a magic staff in its hand does not fire it |
+| `magic/spell.cpp`, `magic/magic.hpp` | `samFireMonsterHealed` | the shared body of `world.on_monster_healed`; nothing for a player, on a client or for 0 HP |
+| `magic/castSpell.cpp`, `magic/actmagic.cpp` | `samFireMonsterHealed` (where a healing spell gives a creature HP) | says how much came back and who healed; a creature healing itself counts |
+| `actthrown.cpp` | `samFireMonsterHealed` (the two healing potions) | the same for a thrown potion |
+
+## Styled nametags (unreleased)
+
+A mod can give one creature its own nametag (`sam_set_monster_nametag`). The tag is Barony's own sprite, restyled. A creature with no style takes Barony's path.
+
+| file | call | what it is for |
+|---|---|---|
+| `draw.cpp` | `samDrawStyledNametag` (in `drawEntities3D`) | draws a styled creature's one tag and its motes, by the style's range and Barony's own hide rules |
+| `opengl.cpp` | `SAMNametags::styleForTag` (in `glDrawSpriteFromImage`) | the tag's font, and a soft pulse when it glows |
+| `actsprite.cpp` | `SAMNametags::styleForTag`, `tagRemoved` (in `actSpriteNametag`) | the tag's height; a style is dropped with its creature |
+| `game.cpp` | `SAMNametags::followerLeaving`, `followerArrived` (the floor change) | a follower keeps its style on the next floor |
+
+## Colour on an entity (unreleased)
+
+A mod can colour an entity's model and its flames (`sam_set_entity_color`). An entity with no colour is drawn as before.
+
+| file | call | what it is for |
+|---|---|---|
+| `opengl.cpp` | `SAMColors::remapModel` (in `uploadLightUniforms`) | the model, with a creature's limbs and gear |
+| `opengl.cpp` | `SAMColors::spriteLook` (in `glDrawSprite`) | washes the flames of a coloured thing toward its colour |
+| `magic/actmagic.cpp` | `fx->parent = my->parent` (in `actParticleAestheticOrbit`) | a flame names what is burning, so its colour can be found; set with no mod loaded too |
+
+## Party members: own colours, and waiting in the save (unreleased)
+
+| file | call | what it is for |
+|---|---|---|
+| `opengl.cpp` | `samKeepsOwnColours` (in `uploadLightUniforms`) | a party member skips the ally colour swap and keeps its own colours |
+| `scores.cpp` | `SAMParty::waitingFor` (in `populateFromSession`) | members waiting to come back are saved with their leader's followers |
+| `menu.cpp` | `SAMParty::keepWaiting` (in `doNewGame`, two places) | on a load, a member with no room beside its leader, or whose leader is not in the game, waits for the next floor |
+
+## Pictures on an ally's bar (unreleased)
+
+| file | call | what it is for |
+|---|---|---|
+| `ui/GameUI.cpp` | `SAMHud::noteFollowerBar` (in `updateAllyBarFrame`) | where a follower's bar is and how faded, for a picture that rides on it (`sam_hud_follower_image`) |
+
+## Lobby card preview and note (unreleased)
+
+A mod's lobby card can show a character in its slot and a few lines under the card. A card without them looks as before.
+
+| file | call | what it is for |
+|---|---|---|
+| `ui/MainMenu.cpp` | `samDressSlot` | dresses the empty slot's hidden character for the preview and puts it back afterwards, unless a player took the slot |
+| `ui/MainMenu.cpp` | `samDressed` (the slot character's visibility, and a new lobby) | shows the dressed character; a new lobby starts with none |
+| `ui/MainMenu.cpp` | `samCard.note` | the strip of lines under the card, which is made wider and taller to fit |
+
+## Start values of a new item (unreleased)
+
+These run with no mod loaded too.
+
+| file | call | what it is for |
+|---|---|---|
+| `items.cpp`, `items.hpp` | `newItem` sets `forcedPickupByPlayer` to false (`x` and `y`: see "Items a creature only carries") | it was left as the memory was, so a creature could refuse to swap gear |
