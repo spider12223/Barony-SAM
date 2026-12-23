@@ -6937,7 +6937,7 @@ node_t* itemNodeInInventory(const Stat* const myStats, Sint32 itemToFind, const 
 	{
 		nextnode = node->next;
 		Item* item = static_cast<Item*>(node->element);
-		if ( item != nullptr )
+		if ( item != nullptr && !samItemKept(item) )   // S.A.M: only carried
 		{
 			if ( cat >= WEAPON && itemCategory(item) == cat )
 			{
@@ -6991,7 +6991,7 @@ node_t* spellbookNodeInInventory(const Stat* const myStats, const int spellIDToF
 	for ( node_t* node = myStats->inventory.first; node != nullptr; node = node->next )
 	{
 		Item* item = static_cast<Item*>(node->element);
-		if ( item != nullptr && itemCategory(item) == SPELLBOOK && getSpellIDFromSpellbook(item->type) == spellIDToFind )
+		if ( item != nullptr && !samItemKept(item) && itemCategory(item) == SPELLBOOK && getSpellIDFromSpellbook(item->type) == spellIDToFind )   // S.A.M: not one only carried
 		{
 			return node;
 		}
@@ -7019,7 +7019,7 @@ node_t* getRangedWeaponItemNodeInInventory(const Stat* const myStats, const bool
 	for ( node_t* node = myStats->inventory.first; node != nullptr; node = node->next )
 	{
 		Item* item = static_cast<Item*>(node->element);
-		if ( item != nullptr )
+		if ( item != nullptr && !samItemKept(item) )   // S.A.M: only carried
 		{
 			if ( isRangedWeapon(*item) )
 			{
@@ -7045,7 +7045,7 @@ node_t* getMeleeWeaponItemNodeInInventory(const Stat* const myStats)
 	for ( node_t* node = myStats->inventory.first; node != nullptr; node = node->next )
 	{
 		Item* item = static_cast<Item*>(node->element);
-		if ( item != nullptr )
+		if ( item != nullptr && !samItemKept(item) )   // S.A.M: only carried
 		{
 			if ( isMeleeWeapon(*item) )
 			{

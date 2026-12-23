@@ -27071,7 +27071,7 @@ bool Entity::monsterHasSpellbook(int spellbookType)
 	for ( node_t* node = myStats->inventory.first; node; node = node->next )
 	{
 		Item* item = static_cast<Item*>(node->element);
-		if ( !item )
+		if ( !item || samItemKept(item) )   // S.A.M: not one only carried
 		{
 			continue;
 		}

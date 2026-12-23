@@ -119,3 +119,14 @@ A mod can tell one creature to keep a distance, walk closer from too far, or ret
 | `actmonster.cpp` | `SAMMonsters::noteOrder` (end of `monsterAllySendCommand`) | remembers wait or move, which both end in the DEFEND state, and an attack order that was taken |
 | `entity.cpp` | `SAMMonsters::retreatsNow` (`shouldRetreat`, just before the player-leader check) | `retreat_below`, which also works on a follower |
 | `entity.cpp` | `SAMMonsters::forgetTactics` (`~Entity`) | drops what was set for a creature that is gone |
+
+## Items a creature only carries (unreleased)
+
+A mod can mark an item in an ally's pockets as only carried (`sam_monster_keep_item`). The mark is a number no grid slot has in the item's `x` and `y` (`samItemKept`, `items.hpp`), which Barony saves for followers. All edits are marked `S.A.M`. Without a mod no item has it.
+
+| file | call | what it is for |
+|---|---|---|
+| `items.cpp` | `newItem` sets `x` and `y` to 0 | they were left as the memory was for a creature's item |
+| `items.cpp` | `samItemKept` in `itemNodeInInventory`, `spellbookNodeInInventory`, `getRangedWeaponItemNodeInInventory`, `getMeleeWeaponItemNodeInInventory` | the searches every creature uses to pick something from its pockets skip a kept item |
+| `monster_automaton.cpp` | `samItemKept` in `automatonRecycleItem` | an automaton does not melt it |
+| `entity.cpp` | `samItemKept` in `monsterHasSpellbook` | a kept book is not one it knows |
