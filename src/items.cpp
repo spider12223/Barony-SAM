@@ -197,6 +197,8 @@ Item* newItem(const ItemType type, const Status status, const Sint16 beatitude, 
 	}
 
 	item->forcedPickupByPlayer = false;   // S.A.M: malloc leaves it as it finds the memory; the AI reads it
+	item->x = 0;   // S.A.M: the same; a creature's item never got a place, and samItemKept reads it
+	item->y = 0;
 
 	//item->captured_monster = nullptr;
 

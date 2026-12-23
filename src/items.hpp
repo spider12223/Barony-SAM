@@ -774,6 +774,11 @@ public:
 	static void onItemIdentified(int player, Item* tempItem, bool samReport = true);
 	static void itemFindUniqueAppearance(Item* tempItem, std::unordered_set<Uint32>& appearancesOfSimilarItems);
 };
+
+// S.A.M: a creature's pockets have no grid, so x and y carry a mod's "only carry this" mark there. Barony
+// saves both for a follower's items and copies them across floors. No grid slot is ever this number.
+constexpr Sint32 SAM_KEEP_COORD = -32001;
+inline bool samItemKept(const Item* item) { return item && item->x == SAM_KEEP_COORD && item->y == SAM_KEEP_COORD; }
 extern Uint32 itemuids;
 
 // item generic
