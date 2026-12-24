@@ -107,7 +107,7 @@ A mod's modal panel hears Escape as `ui.on_cancel`, and the mod can close it. On
 
 | file | call | what it is for |
 |---|---|---|
-| `game.cpp` | `SAMUi::takeEscape` (the in-game Escape check, before `closeAllGUIs`) | fires `ui.on_cancel` for each modal panel on the player's screen, clears the Escape key and skips closing the GUIs and the pause for that press |
+| `game.cpp` | `SAMUi::takeEscape` (the in-game Escape check, before `closeAllGUIs`) | fires `ui.on_cancel` for each modal panel on the player's screen, clears the Escape key and skips closing the GUIs for that press |
 
 ## Monster tactics (unreleased)
 
