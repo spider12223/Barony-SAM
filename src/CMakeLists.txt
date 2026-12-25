@@ -139,7 +139,10 @@ list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_camera.cpp" # script camera control — game only (needs cameras[] and the renderer)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_combat.cpp" # species damage resistance + on_damage_multiplier — game only (entity.cpp is not in EDITOR_SOURCES)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_world_state.cpp" # per-character mod state inside the savegame
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_saves.cpp" # a save keeps its meaning when the mod set changes
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_item_data.cpp" # what a mod wrote on one item -- game only (item and net code)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_event.cpp" # one event, fired once, to both runtimes
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_problems.cpp" # errors in mods, counted and shown on screen -- game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_races.cpp" # custom playable races — game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_sounds.cpp" # custom sounds — game only (FMOD createSound)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_music.cpp" # mod music: tracks, vanilla replacements, floor rules -- game only
@@ -159,7 +162,10 @@ list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_spells.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_models.cpp" # custom .vox models — game only (needs GL: generateVBOs)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_bodies.cpp" # custom creature body models — game only (draw-site override)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_travel.cpp" # travel, exits a script makes, player.on_before_exit -- game only
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_ui_theme.cpp" # a mod's pictures and colours for the game's own interface -- game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_colors.cpp" # a mod's colour on an entity -- game only (draw-site hooks and net code)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_tuning.cpp" # attack speed, worn weight, body size -- game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_backup.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_test.cpp" # -samtest: run a mod's own tests unattended -- game only (needs Mods::loadMods and mainloop)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_lua_runtime.cpp"

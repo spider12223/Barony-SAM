@@ -4,6 +4,9 @@
 #include "../draw.hpp"
 #include "Image.hpp"
 #include "Frame.hpp"
+#ifndef EDITOR
+#include "sam_ui_theme.hpp" // S.A.M: a mod's pictures and colours for the interface
+#endif
 
 Image::Image(const char* _name) {
 	name = _name;
@@ -24,6 +27,10 @@ Image::Image(const char* _name) {
 	} while (1);
 
 	std::string path = clippedName;
+#ifndef EDITOR
+	Uint32 samPaint = 0;
+	const bool samPainted = SAMUiTheme::splitPaint(path, samPaint); // S.A.M: only a name S.A.M made ends in a colour
+#endif
     if ( PHYSFS_getRealDir(path.c_str()) != nullptr )
     {
         const char* baseDir = PHYSFS_getRealDir(path.c_str());
@@ -46,6 +53,9 @@ Image::Image(const char* _name) {
 	SDL_BlitSurface(surf, nullptr, newSurf, nullptr); // blit onto a purely RGBA Surface
 	SDL_FreeSurface(surf);
 	surf = newSurf;
+#ifndef EDITOR
+	if ( samPainted ) { SAMUiTheme::paint(surf, samPaint); }
+#endif
 
 	(void)finalize();
 }
@@ -443,6 +453,16 @@ Image* Image::get(size_t hash, const char* name) {
 	if (!name || name[0] == '\0') {
 		return nullptr;
 	}
+#ifndef EDITOR
+	if ( SAMUiTheme::active() ) // S.A.M: false until a mod restyles the interface
+	{
+		if ( const auto* swap = SAMUiTheme::find(hash, name) )
+		{
+			hash = swap->hash;
+			name = swap->to.c_str();
+		}
+	}
+#endif
 
 	// search for text using precomputed hash
 	auto& map = hashed_images;

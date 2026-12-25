@@ -16,6 +16,7 @@
 #include "sam_classes.hpp" // S.A.M whole-body classes (jet): suppress the first-person arm/weapon
 #include "sam_items.hpp"   // "worn_like": a mod's gloves show as a vanilla pair in first person
 #include "sam_races.hpp"   // S.A.M custom races: the first-person arm you see of yourself
+#include "sam_tuning.hpp"  // S.A.M: a player's attack speed
 #include "engine/audio/sound.hpp"
 #include "magic/magic.hpp"
 #include "interface/interface.hpp"
@@ -448,7 +449,7 @@ enum CrossbowHudweaponChop : int
 	CROSSBOW_CHOP_RELOAD_ENDING = 17
 };
 
-void actHudWeapon(Entity* my)
+static void samHudWeaponStep(Entity* my)
 {
 	double result = 0;
 
@@ -4117,6 +4118,22 @@ void actHudWeapon(Entity* my)
 	//particle->yaw = my->yaw;
 	//particle->pitch = my->pitch;
 	//particle->roll = my->roll;
+}
+
+// S.A.M: the weapon hand, one step a tick; more or fewer while a swing is under way for a player with
+// sam_set_attack_speed. Bows and crossbows change their draw time instead (rangedAttackGetSpeedModifier).
+void actHudWeapon(Entity* my)
+{
+	const int player = HUDWEAPON_PLAYERNUM;
+	const Item* const held = stats[player] ? stats[player]->weapon : nullptr;
+	const bool swinging = HUDWEAPON_CHOP != 0 && HUDWEAPON_INIT && !( held && isRangedWeapon(*held) );
+	const int steps = swinging ? SAMTuning::swingSteps(player) : 1;
+	for ( int i = 0; i < steps; ++i )
+	{
+		samHudWeaponStep(my);
+		// a dead player's step removes the hand itself
+		if ( players[player]->hud.weapon != my || HUDWEAPON_CHOP == 0 ) { return; }
+	}
 }
 
 #define HUDSHIELD_DEFEND my->skill[0]

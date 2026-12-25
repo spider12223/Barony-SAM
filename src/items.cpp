@@ -14,6 +14,8 @@
 #include "stat.hpp"
 #include "items.hpp"
 #include "sam_items.hpp" // custom items in random loot generation
+#include "sam_item_data.hpp" // S.A.M: what a mod wrote on one item
+#include "sam_tuning.hpp" // S.A.M: a player's attack speed
 #include "sam_loot.hpp"  // S.A.M: loot tables, roll context and the loot events (sam_loot.hpp)
 #include "sam_races.hpp" // S.A.M: a custom race that can open tins by hand
 #include "messages.hpp"
@@ -1308,6 +1310,12 @@ Category itemCategory(const Item* const item)
 
 char* Item::getName() const
 {
+	const auto* samCustom = SAMItemData::custom(this); // S.A.M: sam_customize_item
+	if ( samCustom && !samCustom->name.empty() )
+	{
+		snprintf(tempstr, sizeof(tempstr), "%s", samCustom->name.c_str());
+		return tempstr;
+	}
 	if ( type >= 0 && type < NUMITEMS )
 	{
 		if ( identified )
@@ -1724,6 +1732,10 @@ int itemCompare(const Item* const item1, const Item* const item2, bool checkAppe
 	{
 		return 1;
 	}
+	if ( !SAMItemData::same(item1->appearance, item2->appearance) ) // S.A.M: what mods wrote on them differs
+	{
+		return 1;
+	}
 
 	// items are identical
 	return 0;
@@ -2002,6 +2014,10 @@ bool dropItem(Item* const item, const int player, const bool notifyMessage, cons
 			if ( shouldInvertEquipmentBeatitude(stats[player]) && item->beatitude > 0 )
 			{
 				messagePlayer(player, MESSAGE_EQUIPMENT, Language::get(3218));
+			}
+			else if ( samItemHasTrait(item->type, SAMItemTrait::CANNOT_UNEQUIP) ) // S.A.M: it is not cursed
+			{
+				messagePlayer(player, MESSAGE_EQUIPMENT, Language::get(1089), item->getName());
 			}
 			else
 			{
@@ -4309,20 +4325,9 @@ Item* itemPickup(const int player, Item* const item, Item* addToSpecificInventor
 	// every caller already handles it. Host-authoritative.
 	if ( samAllowVeto && player >= 0 && player < MAXPLAYERS && multiplayer != CLIENT )
 	{
-		SAMLua::Event ev;
-		ev.setName("player.on_before_item_pickup").i("player", player)
+		if ( !SamEvent("player.on_before_item_pickup").i("player", player)
 			.i("item_type", (int)item->type).i("item_count", (int)item->count)
-			.i("category", (int)itemCategory(item));
-		SAMLua::dispatchEvent(ev);
-		const bool samCancelledLua = SAMLua::lastDispatchCancelled();
-
-		SAMJs::Event jsev;
-		jsev.setName("player.on_before_item_pickup").i("player", player)
-			.i("item_type", (int)item->type).i("item_count", (int)item->count)
-			.i("category", (int)itemCategory(item));
-		SAMJs::dispatchEvent(jsev);
-
-		if ( samCancelledLua || SAMJs::lastDispatchCancelled() )
+			.i("category", (int)itemCategory(item)).fire() )
 		{
 			return nullptr; // the mod refused it; the item stays where it was
 		}
@@ -5918,8 +5923,17 @@ Sint32 Item::getGoldValue() const
 	return 0;
 }
 
+static Sint32 samPlainWeight(const Item& item);
 Sint32 Item::getWeight() const
 {
+	const auto* samCustom = SAMItemData::custom(this); // S.A.M: sam_customize_item
+	return samCustom ? (Sint32)(samPlainWeight(*this) * samCustom->weight + 0.5) : samPlainWeight(*this);
+}
+
+static Sint32 samPlainWeight(const Item& item)
+{
+	const ItemType type = item.type;
+	const Sint16 count = item.count;
 	// S.A.M: NUMITEMS is the vanilla enum count, so this bound returned 0 for every
 	// custom item -- its declared weight and value were stored correctly but never read,
 	// leaving custom gear weightless and worthless. NUM_ITEM_SLOTS covers the custom band.
@@ -6398,6 +6412,8 @@ bool Item::canUnequip(const Stat* const wielder)
 	{
 		return true;
 	}
+
+	if ( samItemHasTrait(type, SAMItemTrait::CANNOT_UNEQUIP) ) { return false; } // S.A.M: no curse to reveal, and an automaton is not spared
 
 	if ( wielder )
 	{
@@ -7796,7 +7812,7 @@ bool itemTypeIsThrownBall(const ItemType type)
 	return type == DUST_BALL || type == GREASE_BALL || type == SLOP_BALL;
 }
 
-real_t rangedAttackGetSpeedModifier(const Stat* const myStats)
+static real_t samVanillaRangedSpeed(const Stat* const myStats)
 {
 	if ( !myStats || !myStats->weapon )
 	{
@@ -7867,6 +7883,12 @@ real_t rangedAttackGetSpeedModifier(const Stat* const myStats)
 	}
 
 	return std::max(0.25, bowModifier + arrowModifier + equipmentModifier);
+}
+
+// S.A.M: sam_set_attack_speed. A lower modifier is a faster bow.
+real_t rangedAttackGetSpeedModifier(const Stat* const myStats)
+{
+	return samVanillaRangedSpeed(myStats) / SAMTuning::attackSpeedOf(myStats);
 }
 
 bool rangedWeaponUseQuiverOnAttack(const Stat* const myStats)
@@ -8055,6 +8077,14 @@ bool playerCanSpawnMoreTinkeringBots(const Stat* const myStats)
 	return false;
 }
 
+// S.A.M: the item trait "dual_wield". The second of a pair goes in the shield hand, and comes off it.
+bool samGoesInOffhand(const Item* const item, const int player)
+{
+	if ( !item || !samItemHasTrait(item->type, SAMItemTrait::DUAL_WIELD) || !stats[player] ) { return false; }
+	const Item* const weapon = stats[player]->weapon;
+	return item == stats[player]->shield || ( weapon && weapon != item && weapon->type == item->type );
+}
+
 void playerTryEquipItemAndUpdateServer(const int player, Item* const item, bool checkInventorySpaceForPaperDoll, bool samPlayerEquip)
 {
 	if ( !item )
@@ -8096,6 +8126,13 @@ void playerTryEquipItemAndUpdateServer(const int player, Item* const item, bool 
 		}
 	}
 
+	const bool samOffhand = samGoesInOffhand(item, player);
+	if ( samOffhand && item != stats[player]->shield && !itemCompare(item, stats[player]->weapon, true) )
+	{
+		// The game knows a worn item by how it looks, not by which one it is: two alike would be one.
+		item->appearance = SAMItemData::newNumber(item);
+	}
+
 	if ( multiplayer == CLIENT )
 	{
 		// store these to send to server.
@@ -8118,7 +8155,7 @@ void playerTryEquipItemAndUpdateServer(const int player, Item* const item, bool 
 		}
 		else
 		{
-			equipResult = equipItem(item, &stats[player]->weapon, player, checkInventorySpaceForPaperDoll);
+			equipResult = equipItem(item, samOffhand ? &stats[player]->shield : &stats[player]->weapon, player, checkInventorySpaceForPaperDoll);
 		}
 		if ( equipResult != EQUIP_ITEM_FAIL_CANT_UNEQUIP )
 		{
@@ -8132,7 +8169,7 @@ void playerTryEquipItemAndUpdateServer(const int player, Item* const item, bool 
 			}
 			else
 			{
-				clientSendEquipUpdateToServer(EQUIP_ITEM_SLOT_WEAPON, equipResult, player,
+				clientSendEquipUpdateToServer(samOffhand ? EQUIP_ITEM_SLOT_SHIELD : EQUIP_ITEM_SLOT_WEAPON, equipResult, player,
 					type, status, beatitude, count, appearance, identified);
 			}
 		}
@@ -8150,7 +8187,7 @@ void playerTryEquipItemAndUpdateServer(const int player, Item* const item, bool 
 		}
 		else
 		{
-			equipResult = equipItem(item, &stats[player]->weapon, player, checkInventorySpaceForPaperDoll);
+			equipResult = equipItem(item, samOffhand ? &stats[player]->shield : &stats[player]->weapon, player, checkInventorySpaceForPaperDoll);
 		}
 	}
 }
@@ -8317,7 +8354,8 @@ void Item::itemFindUniqueAppearance(Item* tempItem, std::unordered_set<Uint32>& 
 	// Note this became REACHABLE only once itemCompare stopped crashing earlier in the same
 	// call chain: fixing that moved the crash here instead of removing it.
 	if ( tempItem && ( tempItem->type < 0 || tempItem->type >= NUM_ITEM_SLOTS
-		|| items[tempItem->type].variations <= 0 ) )
+		|| items[tempItem->type].variations <= 0
+		|| SAMItemData::has(tempItem->appearance) ) ) // a new number would lose what a mod wrote on it
 	{
 		return;
 	}

@@ -59,6 +59,7 @@
 #include "ui/Image.hpp"
 #include "sam_lua_runtime.hpp"
 #include "sam_rules.hpp"
+#include "sam_travel.hpp"   // S.A.M: a new game never starts on the map an earlier save named
 #include "sam_net.hpp"   // S.A.M: multiplayer channels (tick / clear)
 #include "sam_mp_input.hpp" // S.A.M: per-run event latches; a kicked player's leave event
 #include "sam_mp_inventory.hpp" // S.A.M: drop the last character's backpack/spell mirror
@@ -75,6 +76,7 @@
 #include "sam_classes.hpp"
 #include "sam_races.hpp"
 #include "sam_world_state.hpp" // S.A.M: clear per-character mod state when a run ends
+#include "sam_saves.hpp"
 
 #ifdef STEAMWORKS
 //Helper func. //TODO: Bugger.
@@ -8718,6 +8720,7 @@ void doNewGame(bool makeHighscore) {
 			loadinglobbykey = 0;
 		}
 	}
+	SAMTravel::onNewGame(loadingsavegame != 0); // S.A.M: a new game must not start on the map a save opened earlier was made on
 	camera_charsheet_offsetyaw = (330) * PI / 180; // reset player camera view.
 
 	// undo shopkeeper grudge
@@ -9801,6 +9804,7 @@ void doNewGame(bool makeHighscore) {
 	// not the live loadingsavegame, which is already 0 by this point. When a save IS being
 	// loaded, loadGame() has already restored that save's state and clearing would erase it.
 	if ( !wasLoadingSaveGame ) { SAMWorldState::clearAll(); SAMLua::resetRandomStreams(); }
+	else { SAMSaves::giveBack(); }   // what the save kept from mods that are on again
 	// Per-player and per-monster script scratch data (sam_set_player_data / sam_set_monster_data)
 	// is session state, never saved, so it resets on EVERY new run including a load. Until
 	// now nothing on the path between two characters cleared either store -- the previous

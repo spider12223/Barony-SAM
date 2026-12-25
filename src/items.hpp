@@ -798,6 +798,9 @@ namespace SAMItemTrait
 	static const Uint64 USABLE           = 1ULL << 9;  // offers a "use" option in the inventory
 	static const Uint64 BEATITUDE_AC     = 1ULL << 10; // blessing/cursing it changes its AC (masks)
 	static const Uint64 UNBREAKABLE      = 1ULL << 11; // never loses condition: asked at every wear site (spellEffectPreserveItem)
+	static const Uint64 CANNOT_UNEQUIP   = 1ULL << 12; // once worn it stays on, like a cursed item without the curse
+	static const Uint64 HIDES_IDENTITY   = 1ULL << 13; // shopkeepers do not know the wearer, as with a bandit's mask
+	static const Uint64 DUAL_WIELD       = 1ULL << 14; // a second one of these goes in the other hand
 }
 
 // True iff `type` is a real slot whose mod-declared traits include `trait`. Safe for any
@@ -961,6 +964,7 @@ enum EquipItemSendToServerSlot : int
 // S.A.M: samPlayerEquip, as for useItem -- true only where the player chose to wield it, the
 // one case player.on_before_equip may refuse. Every other caller equips exactly as vanilla.
 void playerTryEquipItemAndUpdateServer(const int player, Item* item, bool checkInventorySpaceForPaperDoll, bool samPlayerEquip = false);
+bool samGoesInOffhand(const Item* const item, const int player); // S.A.M: the item trait "dual_wield"
 void clientSendEquipUpdateToServer(EquipItemSendToServerSlot slot, EquipItemResult equipType, int player,
 	ItemType type, Status status, Sint16 beatitude, int count, Uint32 appearance, bool identified);
 void clientUnequipSlotAndUpdateServer(const int player, EquipItemSendToServerSlot slot, Item* item);

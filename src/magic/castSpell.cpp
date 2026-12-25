@@ -647,25 +647,15 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 	// in single-player the hand animation (act_HandMagic.cpp) has already drained most of it.
 	if ( player >= 0 && multiplayer != CLIENT )
 	{
-		SAMLua::Event ev;
-		ev.setName("player.on_spell_cast").i("player", player)
-			.i("spell_id", spell->ID).i("target_uid", 0)
+		SamEvent samCast("player.on_spell_cast");
+		samCast.i("player", player).i("spell_id", spell->ID).i("target_uid", 0)
 			.s("spell_name", SAMSpells::scriptName(spell->ID));
-		SAMLua::dispatchEvent(ev);
-
-		const bool samCancelledLua = SAMLua::lastDispatchCancelled();
-
-		SAMJs::Event jsev;
-		jsev.setName("player.on_spell_cast").i("player", player)
-			.i("spell_id", spell->ID).i("target_uid", 0)
-			.s("spell_name", SAMSpells::scriptName(spell->ID));
-		SAMJs::dispatchEvent(jsev);
 
 		// CANCELLABLE: a handler returning false stops the cast (no bolt, no fizzle). The mana the
 		// single-player animation already drained is not refunded.
 		// Safe to return null here -- castSpell already does so on 14 vanilla failure paths
 		// (out of mana, silenced, no such spell), so every caller handles it.
-		if ( samCancelledLua || SAMJs::lastDispatchCancelled() )
+		if ( !samCast.fire() )
 		{
 			return nullptr;
 		}

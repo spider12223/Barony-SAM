@@ -6,6 +6,7 @@
 #include "sam_spells.hpp"  // S.A.M custom spell icon in the "new spell learned" popup
 #include "sam_races.hpp"   // S.A.M custom race: its own name on the character sheet
 #include "sam_logger.hpp"
+#include "sam_mp_input.hpp" // S.A.M: a mod's own entry in the item menu
 #include "sam_hud.hpp"    // S.A.M: a mod picture riding on a follower's ally bar
 #include "MainMenu.hpp"
 #include "Frame.hpp"
@@ -29319,6 +29320,11 @@ void Player::Inventory_t::activateItemContextMenuOption(Item* item, ItemContextM
 
 	if ( prompt == PROMPT_DROPDOWN )
 	{
+		return;
+	}
+	if ( prompt == PROMPT_SAM_ACTION ) // S.A.M: the mod decides what it does, on the host
+	{
+		SAMMpInput::activateItemAction(player, item);
 		return;
 	}
 	if ( prompt == PROMPT_CLEAR_HOTBAR_SLOT )

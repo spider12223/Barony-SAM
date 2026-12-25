@@ -23,6 +23,7 @@
 #include "items.hpp"
 #include "scores.hpp"
 #include "mod_tools.hpp"
+#include "sam_event.hpp" // S.A.M: world.on_map_script (@sam= script tag)
 #include "sam_classes.hpp" // S.A.M Framework custom classes (@class= script tag)
 #include "paths.hpp"
 
@@ -2995,7 +2996,26 @@ void TextSourceScript::handleTextSourceScript(Entity& src, std::string input)
 			}
 		}
 
-		if ( (*it).find("@reattachto=") != std::string::npos )
+		if ( (*it).compare(0, strlen("@sam="), "@sam=") == 0 ) // S.A.M: @sam=namespace:name,arguments asks the mods
+		{
+			const std::string call = (*it).substr(strlen("@sam="));
+			const size_t comma = call.find(',');
+			const Uint32 srcUid = src.getUID();
+			std::vector<Uint32> uids; // a handler may remove any of them
+			for ( auto entity : attachedEntities ) { uids.push_back(entity->getUID()); }
+			if ( !processOnAttachedEntity ) { uids.assign(1, 0); }
+			for ( Uint32 uid : uids )
+			{
+				SamEvent ev("world.on_map_script");
+				ev.s("script", call.substr(0, comma)).s("args", comma == std::string::npos ? "" : call.substr(comma + 1))
+					.i("x", static_cast<int>(src.x / 16)).i("y", static_cast<int>(src.y / 16));
+				if ( uid ) { ev.i("uid", uid); }
+				ev.fire();
+				if ( !uidToEntity(srcUid) ) { return; }
+			}
+			attachedEntities = textSourceScript.getScriptAttachedEntities(src);
+		}
+		else if ( (*it).find("@reattachto=") != std::string::npos )
 		{
 			int attachTo = textSourceProcessScriptTag(input, "@reattachto=", src);
 			if ( attachTo == k_ScriptError )

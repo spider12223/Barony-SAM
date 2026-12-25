@@ -1,5 +1,6 @@
 #include "../main.hpp"
 #include "sam_logger.hpp" // SAM_FRAMEWORK_VERSION for the main-menu framework badge
+#include "sam_saves.hpp"
 #include "sam_event.hpp" // player.on_game_over
 #include "sam_menu_badge.h" // embedded S.A.M badge icon PNG (extracted at runtime)
 #include <algorithm>
@@ -1974,6 +1975,33 @@ namespace MainMenu {
 
 	static void closeText() {
 	    closePrompt("text_prompt");
+	}
+
+	// S.A.M: the badge says when something in the mods did not load, and the prompt says what.
+	static std::string samBadgeText() {
+		const size_t n = SAMLogger::loadProblems().size();
+		if ( n == 0 ) { return "S.A.M Framework"; }
+		return "S.A.M Framework - " + std::to_string(n) + (n == 1 ? " mod problem" : " mod problems");
+	}
+
+	static void samShowLoadProblems() {
+		const auto& problems = SAMLogger::loadProblems();
+		if ( problems.empty() ) { return; }
+		std::string list;
+		for ( size_t i = 0; i < problems.size() && i < 3; ++i ) {
+			list += (problems[i].size() > 110 ? problems[i].substr(0, 107) + "..." : problems[i]) + "\n";
+		}
+		if ( problems.size() > 3 ) { list += "and " + std::to_string(problems.size() - 3) + " more\n"; }
+		const std::string text = "Some of your mods did not load fully:\n" + list + "The rest works. Details: sam_log.txt";
+		Frame* prompt = monoPromptXL(text.c_str(), "Okay", [](Button&){
+			soundActivate();
+			closeMono();
+			if ( auto window = main_menu_frame->findFrame("play_game_window") ) {
+				if ( auto button = window->findButton("hall_of_trials") ) { button->select(); }
+			}
+			});
+		if ( !prompt ) { return; }
+		if ( auto field = prompt->findField("text") ) { field->reflowTextToFit(0); }
 	}
 
     static void connectionErrorPrompt(const char* str) {
@@ -17260,6 +17288,34 @@ failed:
 		return 5348;
 	}
 
+	// S.A.M: a class with "default_race" brings its race along when it is picked. Not over a race the
+	// challenge fixes, nor to one whose DLC this player lacks (Barbarian asks about the race alone).
+	static void samPickDefaultRace(int index, int classId) {
+		const int race = SAMClasses::defaultRaceFor(classId);
+		if (race < 0 || race == stats[index]->playerRace) { return; }
+		auto& challenge = gameModeManager.currentSession.challengeRun;
+		if (challenge.isActive() && challenge.race >= 0) { return; }
+		const int oldRace = stats[index]->playerRace;
+		const auto oldLook = stats[index]->stat_appearance;
+		stats[index]->playerRace = race;
+		stats[index]->stat_appearance = 0; // 0 keeps a race's abilities on
+		if (isCharacterValidFromDLC(*stats[index], CLASS_BARBARIAN) != VALID_OK_CHARACTER) {
+			stats[index]->playerRace = oldRace;
+			stats[index]->stat_appearance = oldLook;
+			return;
+		}
+		if (race == RACE_SUCCUBUS) { stats[index]->sex = FEMALE; }
+		else if (race == RACE_INCUBUS) { stats[index]->sex = MALE; }
+	}
+
+	static void samPickClass(int index, int samId) {
+		client_classes[index] = samId;
+		samPickDefaultRace(index, samId);
+		stats[index]->clearStats();
+		initClass(index);
+		sendPlayerOverNet();
+	}
+
 	static void characterCardClassMenu(int index, bool details, int selection) {
         static int class_selection[MAXPLAYERS];
         
@@ -18145,10 +18201,7 @@ failed:
 				if ( samId < 0 ) { return; }
 				soundActivate();
 				button.setColor(makeColor(255, 255, 255, 255));
-				client_classes[index] = samId;
-				stats[index]->clearStats();
-				initClass(index);
-				sendPlayerOverNet();
+				samPickClass(index, samId);
 				saveLastCharacter(index, multiplayer);
 				if ( inputs.hasController(index) )
 				{
@@ -25144,6 +25197,8 @@ failed:
 			unModdedSavegameWarning = true;
 		}
 
+		const std::vector<std::string> samMissing = SAMSaves::missingMods(saveGameInfo);   // S.A.M: mods this save keeps things for
+
 		// check DLC entitlement
 		int validCharacter = VALID_OK_CHARACTER;
 		int index = -1;
@@ -25225,9 +25280,20 @@ failed:
 				});
 			soundError();
 		}
-		else if ( moddedSavegameWarning || unModdedSavegameWarning )
+		else if ( moddedSavegameWarning || unModdedSavegameWarning || !samMissing.empty() )
 		{
-			if ( moddedSavegameWarning )
+			if ( !samMissing.empty() )
+			{
+				std::string names;
+				for ( size_t i = 0; i < samMissing.size() && i < 4; ++i ) { names += (i ? ", " : "") + samMissing[i].substr(0, 24); }
+				if ( samMissing.size() > 4 ) { names += " and " + std::to_string(samMissing.size() - 4) + " more"; }
+				snprintf(window_text, sizeof(window_text), "Mods this save uses are not on:\n%s\n\n"
+					"What they added is kept in the save\nand comes back when they are on again.\n\n%s",
+					names.c_str(), Language::get(5592));
+				const std::string text = window_text;
+				snprintf(window_text, sizeof(window_text), text.c_str(), shortened_name);
+			}
+			else if ( moddedSavegameWarning )
 			{
 				snprintf(window_text, sizeof(window_text), Language::get(5589), shortened_name);
 			}
@@ -27546,6 +27612,8 @@ failed:
 			}
 		} else if (step == 2 && !host && ticks - since > 2 * TICKS_PER_SECOND) {
 			step = 3; // two seconds for the hellos, as a person would take
+			const int samId = SAMClasses::classIdForIdString(SAMTest::className());
+			if (samId >= 0) { samPickClass(clientnum, samId); } // the joiner's --class, as its button does
 			createReadyStone(clientnum, true, true);
 		}
 		auto lobby = SAMTest::seesScreen() && main_menu_frame ? main_menu_frame->findFrame("lobby") : nullptr;
@@ -27854,19 +27922,19 @@ failed:
 			});
 		version->setColor(0xffffffff);
 
-		auto samBadge = main_menu_frame->addField("sam_framework", 48);
+		auto samBadge = main_menu_frame->addField("sam_framework", 64);
 		samBadge->setFont(smallfont_outline);
-		samBadge->setText("S.A.M Framework");
+		samBadge->setText(samBadgeText().c_str());
 		samBadge->setHJustify(Field::justify_t::RIGHT);
 		samBadge->setVJustify(Field::justify_t::BOTTOM);
-		samBadge->setSize(SDL_Rect{ Frame::virtualScreenX - 304, Frame::virtualScreenY - 78, 300, 24 });
+		samBadge->setSize(SDL_Rect{ Frame::virtualScreenX - 504, Frame::virtualScreenY - 78, 500, 24 });
 		samBadge->setColor(0xffffffff); // white, matching Barony's version text
 			samEnsureBadgeImage();
 			{
 				// Place the shield just left of the (right-justified) text, using the MEASURED text
 				// width so it hugs the text no matter how long the version string is.
 				int samTextW = 0, samTextH = 0;
-				if ( Font* samF = Font::get(smallfont_outline) ) { samF->sizeText("S.A.M Framework", &samTextW, &samTextH); }
+				if ( Font* samF = Font::get(smallfont_outline) ) { samF->sizeText(samBadgeText().c_str(), &samTextW, &samTextH); }
 				const int samIconSz = 26;
 				const int samIconX = (Frame::virtualScreenX - 4) - samTextW - samIconSz; // snug to the text
 				main_menu_frame->addImage(SDL_Rect{ samIconX, Frame::virtualScreenY - 77, samIconSz, samIconSz }, 0xffffffff, "mods/sam_badge.png", "sam_framework_icon");
@@ -28788,19 +28856,19 @@ failed:
 				});
 			version->setColor(0xffffffff);
 
-			auto samBadge = main_menu_frame->addField("sam_framework", 48);
+			auto samBadge = main_menu_frame->addField("sam_framework", 64);
 			samBadge->setFont(smallfont_outline);
-			samBadge->setText("S.A.M Framework");
+			samBadge->setText(samBadgeText().c_str());
 			samBadge->setHJustify(Field::justify_t::RIGHT);
 			samBadge->setVJustify(Field::justify_t::BOTTOM);
-			samBadge->setSize(SDL_Rect{ Frame::virtualScreenX - 304, Frame::virtualScreenY - 78, 300, 24 });
+			samBadge->setSize(SDL_Rect{ Frame::virtualScreenX - 504, Frame::virtualScreenY - 78, 500, 24 });
 			samBadge->setColor(0xffffffff); // white, matching Barony's version text
 			samEnsureBadgeImage();
 			{
 				// Place the shield just left of the (right-justified) text, using the MEASURED text
 				// width so it hugs the text no matter how long the version string is.
 				int samTextW = 0, samTextH = 0;
-				if ( Font* samF = Font::get(smallfont_outline) ) { samF->sizeText("S.A.M Framework", &samTextW, &samTextH); }
+				if ( Font* samF = Font::get(smallfont_outline) ) { samF->sizeText(samBadgeText().c_str(), &samTextW, &samTextH); }
 				const int samIconSz = 26;
 				const int samIconX = (Frame::virtualScreenX - 4) - samTextW - samIconSz; // snug to the text
 				main_menu_frame->addImage(SDL_Rect{ samIconX, Frame::virtualScreenY - 77, samIconSz, samIconSz }, 0xffffffff, "mods/sam_badge.png", "sam_framework_icon");
@@ -31620,6 +31688,7 @@ failed:
 				frame->removeSelf();
 
 				createPlayWindow();
+				samShowLoadProblems();
 			}
 			});
 		enter->setTickCallback([](Widget& widget) {

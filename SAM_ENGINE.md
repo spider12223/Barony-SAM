@@ -9,7 +9,8 @@ makes to the engine, on top of the original Barony git history.
 |---|---|
 | `upstream-base` | upstream Barony commit `962a5ce3`, the point S.A.M forked from (4 commits after `v5.0.2`) |
 | `sam-framework` | `upstream-base` plus every S.A.M engine change |
-| `sam-v3.16.0` | the tip of `sam-framework`, matching S.A.M Framework v3.16.0 (commit `ec21b8b`) |
+| `sam-v3.17.0` | the tip of `sam-framework`, matching S.A.M Framework v3.17.0 (commit `28d3474`) |
+| `sam-v3.16.0` | the engine as of S.A.M Framework v3.16.0 (commit `ec21b8b`) |
 | `sam-v3.15.0` | the engine as of S.A.M Framework v3.15.0 (commit `739f540`) |
 | `sam-v3.14.1` | the engine as of S.A.M Framework v3.14.1 (commit `8e64e7f`) |
 | `sam-v3.14.0` | the engine as of S.A.M Framework v3.14.0 (commit `fa913ac`) |
@@ -34,9 +35,10 @@ v3.4.0 is one commit, `S.A.M Framework v3.4.0: engine integration`, v3.5.0 to v3
 and ally-items branch (pull request #1, merged with its commits) and one more,
 `S.A.M Framework v3.14.0: engine changes from v3.13.0 to v3.14.0`, v3.14.1 is one more,
 `S.A.M Framework v3.14.1: engine changes from v3.14.0 to v3.14.1`, v3.15.0 is one more,
-`S.A.M Framework v3.15.0: engine changes from v3.14.1 to v3.15.0`, and v3.16.0 is RumpleIVSkin's companion
+`S.A.M Framework v3.15.0: engine changes from v3.14.1 to v3.15.0`, v3.16.0 is RumpleIVSkin's companion
 tools branch (pull request #2, merged with its commits) and one more,
-`S.A.M Framework v3.16.0: engine changes from v3.15.0 to v3.16.0`. Build a `sam-vX.Y.Z` tag against the
+`S.A.M Framework v3.16.0: engine changes from v3.15.0 to v3.16.0`, and v3.17.0 is one more,
+`S.A.M Framework v3.17.0: engine changes from v3.16.0 to v3.17.0`. Build a `sam-vX.Y.Z` tag against the
 SAM-Framework tag `vX.Y.Z` with the same number.
 
 ## Finding the hooks
@@ -74,7 +76,7 @@ The build expects the framework as a sibling folder named `SAM-Framework`:
 ```
 workspace/
   Barony/          this repo
-  SAM-Framework/   https://github.com/spider12223/SAM-Framework  (tag v3.16.0)
+  SAM-Framework/   https://github.com/spider12223/SAM-Framework  (tag v3.17.0)
 ```
 
 `CMakeLists.txt` and `src/CMakeLists.txt` add `../SAM-Framework/framework` to the include path and
@@ -208,3 +210,64 @@ framework's `sam_test.hpp`). Without those switches nothing runs.
 |---|---|---|
 | `game.cpp` | `MainMenu::samTestLobby` (just before `doMainMenu`) | called only when the command line gave a lobby role |
 | `ui/MainMenu.cpp`, `ui/MainMenu.hpp` | `samTestLobby` | hosts or joins through the menu's own LAN path and stands ready |
+
+## Towns, exits and maps that call scripts (3.17.0)
+
+| file | call | what it is for |
+|---|---|---|
+| `actladder.cpp` | `SAMTravel::useExit` (in `actCustomPortal`) | an exit a script made (`sam_spawn_exit`) leads where the mod said |
+| `files.cpp`, `menu.cpp` | `SAMTravel::noteMapLoaded`, `SAMTravel::onNewGame` | which map the party is on by name, for the save |
+| `actgeneral.cpp` | `@sam=` (in `handleTextSourceScript`) | a map's Text Source fires `world.on_map_script` |
+| `player.cpp` | `SAMTravel::exitLabel` (in `setTooltipActive`) | the words over a script's exit |
+
+`player.on_before_exit` needs no hook of its own: `SAMParty::exitsMayClose` asks it.
+
+## Use on anything, and entries in the item menu (3.17.0)
+
+| file | call | what it is for |
+|---|---|---|
+| `player.cpp` | `SAMMpInput::usePrompt`, `giveUsePrompts` | the prompt of a thing opened with `sam_set_usable` |
+| `interface/playerinventory.cpp`, `interface/interface.hpp`, `ui/GameUI.cpp` | `PROMPT_SAM_ACTION`, `SAMMpInput::itemActionLabel`, `activateItemAction` | a mod's own entry in an item's menu (`sam_set_item_action`) |
+
+## What a mod wrote on one item (3.17.0)
+
+The data is kept outside the item, under an `appearance` number no other item has, so it goes wherever Barony moves the item.
+
+| file | call | what it is for |
+|---|---|---|
+| `items.cpp` | `SAMItemData::same` (in `itemCompare`), `SAMItemData::has` (in `itemFindUniqueAppearance`) | two piles with different data do not merge, and the number is not replaced |
+| `items.cpp`, `magic/magic.cpp`, `interface/playerinventory.cpp` | `SAMItemData::custom` | one item's own name, weight, wear and tooltip lines (`sam_customize_item`) |
+
+## Item, race and class rules (3.17.0)
+
+| file | call | what it is for |
+|---|---|---|
+| `items.cpp`, `actchest.cpp` | `CANNOT_UNEQUIP` | a worn item stays on, with the game's own message and no curse |
+| `actmonster.cpp` | `samHidesIdentity` | shopkeepers do not know the wearer, as with a bandit's mask |
+| `items.cpp`, `interface/playerinventory.cpp` | `samGoesInOffhand` | the second of a pair goes in the shield hand (`dual_wield`) |
+| `actboulder.cpp` | `SAMRaces::canPushBoulders` | a race that pushes boulders |
+| `ui/MainMenu.cpp` | `samPickDefaultRace` | a class brings its race along when it is picked |
+
+## Attack speed, worn weight and body size (3.17.0)
+
+| file | call | what it is for |
+|---|---|---|
+| `acthudweapon.cpp` | `SAMTuning::swingSteps` (in `actHudWeapon`) | more or fewer steps of a swing in one tick |
+| `items.cpp` | `SAMTuning::attackSpeedOf` (in `rangedAttackGetSpeedModifier`) | bows and crossbows draw and reload faster or slower |
+| `actplayer.cpp` | `samWeightOf` | what worn gear weighs |
+| `opengl.cpp` | `SAMTuning::scaleModel` (in `glDrawVoxel`) | a creature drawn larger or smaller |
+| `entity.cpp` | `player.on_before_shot` (in `Entity::attack`) | a script may do something else instead of the shot |
+
+## The interface's own pictures (3.17.0)
+
+| file | call | what it is for |
+|---|---|---|
+| `ui/Image.cpp` | `SAMUiTheme::find`, `splitPaint`, `paint` | a mod swaps or recolours a picture (`sam_set_ui_image`, `sam_set_ui_color`) |
+
+## Saves and problems (3.17.0)
+
+| file | call | what it is for |
+|---|---|---|
+| `scores.cpp`, `menu.cpp` | `SAMSaves::resolve`, `addItemData`, `giveBack` | a save keeps its meaning when the mod set changes. The item and race code that was here moved to the framework |
+| `ui/MainMenu.cpp` | `samBadgeText`, `samShowLoadProblems`, `SAMSaves::missingMods` | the menu says what went wrong, and asks before a save that needs a missing mod |
+| `entity.cpp`, `items.cpp`, `item_tool.cpp`, `magic/castSpell.cpp` | `SamEvent` | an event keeps its own answer when a script fires another one inside it |

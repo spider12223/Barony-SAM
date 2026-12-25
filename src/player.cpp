@@ -11,6 +11,8 @@
 
 #include "player.hpp"
 #include "sam_races.hpp"   // S.A.M custom races: declared relations on the client
+#include "sam_mp_input.hpp"
+#include "sam_travel.hpp"  // S.A.M: the label of an exit a mod made
 #include "game.hpp"
 #include "main.hpp"
 #include "interface/interface.hpp"
@@ -3565,7 +3567,8 @@ real_t Player::WorldUI_t::tooltipInRange(Entity& tooltip)
 		}
 
 		real_t interactAngle = (PI / 8);
-		if ( parent )
+		// S.A.M: a thing a mod made usable is usable, whatever the game would say about its kind
+		if ( parent && (selectInteract || player.ghost.isActive() || !SAMMpInput::usePrompt(parent)) )
 		{
 			if ( selectInteract )
 			{
@@ -4340,6 +4343,10 @@ void Player::WorldUI_t::setTooltipActive(Entity& tooltip)
 		{
 			interactText += Language::get(4032); // "Step through portal";
 		}
+		else if ( const char* samLabel = SAMTravel::exitLabel(parent) ) // S.A.M: an exit a mod named
+		{
+			interactText += samLabel;
+		}
 		else if ( parent->behavior == &actCustomPortal )
 		{
 			if ( gameModeManager.getMode() == GameModeManager_t::GAME_MODE_TUTORIAL )
@@ -4437,6 +4444,7 @@ void Player::WorldUI_t::setTooltipActive(Entity& tooltip)
 		{
 			interactText = Language::get(4040); // "Interact";
 		}
+		if ( const char* samPrompt = SAMMpInput::usePrompt(parent) ) { interactText = samPrompt; } // S.A.M: sam_set_usable
 	}
 	bTooltipInView = true;
 	uidForActiveTooltip = tooltip.parent;
@@ -4627,6 +4635,7 @@ bool entityBlocksTooltipInteraction(const int player, Entity& entity)
 void Player::WorldUI_t::handleTooltips()
 {
 	//DebugTimers.addTimePoint("tooltip", "tooltip start");
+	SAMMpInput::giveUsePrompts(); // S.A.M: nothing to do unless a mod made something usable
 	for ( int player = 0; player < MAXPLAYERS && !gamePaused; ++player )
 	{
 		players[player]->worldUI.worldTooltipDialogue.update();

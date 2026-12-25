@@ -24,6 +24,7 @@
 #include "../scores.hpp"
 #include "../prng.hpp"
 #include "../mod_tools.hpp"
+#include "sam_item_data.hpp" // S.A.M: one item a mod made unbreakable
 #include "sam_party.hpp"   // S.A.M: a party member cannot be charmed or dominated away from its party
 
 std::map<Uint32, std::map<Uint32, ParticleEmitterHit_t>> particleTimerEmitterHitEntities;
@@ -3443,6 +3444,8 @@ bool Entity::spellEffectPreserveItem(Item* item)
 	// answering yes here covers them all. Before the monster and Preserve checks: a monster that
 	// wields the item is covered too, and no mana is spent. A vanilla item has no traits.
 	if ( samItemHasTrait(item->type, SAMItemTrait::UNBREAKABLE) ) { return true; }
+	const auto* samCustom = SAMItemData::custom(item); // the same for one item: sam_customize_item
+	if ( samCustom && samCustom->unbreakable ) { return true; }
 	if ( Stat* myStats = getStats() )
 	{
 		if ( behavior != &actPlayer )

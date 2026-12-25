@@ -1230,6 +1230,8 @@ namespace ConsoleCommands {
 			{ "potion_bad", SAMItemTrait::POTION_BAD }, { "automaton_food", SAMItemTrait::AUTOMATON_FOOD },
 			{ "tinker_throwable", SAMItemTrait::TINKER_THROWABLE }, { "usable", SAMItemTrait::USABLE },
 			{ "beatitude_ac", SAMItemTrait::BEATITUDE_AC }, { "unbreakable", SAMItemTrait::UNBREAKABLE },
+			{ "cannot_unequip", SAMItemTrait::CANNOT_UNEQUIP }, { "hides_identity", SAMItemTrait::HIDES_IDENTITY },
+			{ "dual_wield", SAMItemTrait::DUAL_WIELD },
 		};
 		std::string out;
 		for ( const auto& k : kNames )

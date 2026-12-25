@@ -11,6 +11,7 @@
 
 #include "main.hpp"
 #include "game.hpp"
+#include "sam_races.hpp" // S.A.M: a custom race that pushes boulders
 #include "stat.hpp"
 #include "entity.hpp"
 #include "engine/audio/sound.hpp"
@@ -1249,7 +1250,8 @@ void actBoulder(Entity* my)
 								hasRingOfStr = true;
 							}
 							else if ( stats[i]->getEffectActive(EFF_POTION_STR)
-								|| stats[i]->getEffectActive(EFF_GREATER_MIGHT) )
+								|| stats[i]->getEffectActive(EFF_GREATER_MIGHT)
+								|| SAMRaces::canPushBoulders(stats[i]->playerRace, stats[i]->stat_appearance) ) // S.A.M
 							{
 								hasRingOfStr = true;
 							}

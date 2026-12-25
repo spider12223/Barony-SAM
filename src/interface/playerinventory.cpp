@@ -14,6 +14,8 @@
 #include "../game.hpp"
 #include "../stat.hpp"
 #include "../items.hpp"
+#include "sam_item_data.hpp" // S.A.M: one item a mod customised
+#include "sam_mp_input.hpp" // S.A.M: a mod's own entry in the item menu
 #include "sam_items.hpp" // S.A.M custom item registry — getIconPath for custom inventory icons
 #include "../shops.hpp"
 #include "../engine/audio/sound.hpp"
@@ -616,14 +618,15 @@ const char* itemUseString(int player, const Item& item)
 //	return Language::get(332);
 //}
 
-Player::PaperDoll_t::PaperDollSlotType getPaperDollSlotFromItemType(Item& item)
+Player::PaperDoll_t::PaperDollSlotType getPaperDollSlotFromItemType(Item& item, const int player)
 {
 	auto slotName = items[item.type].item_slot;
 	Player::PaperDoll_t::PaperDollSlotType dollSlot = Player::PaperDoll_t::PaperDollSlotType::SLOT_MAX;
 	switch ( slotName )
 	{
 		case ItemEquippableSlot::EQUIPPABLE_IN_SLOT_WEAPON:
-			dollSlot = Player::PaperDoll_t::PaperDollSlotType::SLOT_WEAPON;
+			dollSlot = samGoesInOffhand(&item, player) ? Player::PaperDoll_t::PaperDollSlotType::SLOT_OFFHAND
+				: Player::PaperDoll_t::PaperDollSlotType::SLOT_WEAPON;
 			break;
 		case ItemEquippableSlot::EQUIPPABLE_IN_SLOT_SHIELD:
 			dollSlot = Player::PaperDoll_t::PaperDollSlotType::SLOT_OFFHAND;
@@ -1777,7 +1780,7 @@ void select_inventory_slot(int player, int currentx, int currenty, int diffx, in
 
 	if ( selectedItem )
 	{
-		auto selectedItemDollSlot = getPaperDollSlotFromItemType(*selectedItem);
+		auto selectedItemDollSlot = getPaperDollSlotFromItemType(*selectedItem, player);
 		if ( selectedItemDollSlot != Player::PaperDoll_t::PaperDollSlotType::SLOT_MAX )
 		{
 			if ( currenty < 0 ) // moving from doll
@@ -3045,7 +3048,7 @@ void releaseChestItem(const int player)
 		// get slot for item type
 		// if slot type is invalid, cancel.
 		auto slotName = items[selectedItem->type].item_slot;
-		Player::PaperDoll_t::PaperDollSlotType dollSlot = getPaperDollSlotFromItemType(*selectedItem);
+		Player::PaperDoll_t::PaperDollSlotType dollSlot = getPaperDollSlotFromItemType(*selectedItem, player);
 
 		if ( slotName == ItemEquippableSlot::NO_EQUIP || dollSlot == Player::PaperDoll_t::PaperDollSlotType::SLOT_MAX )
 		{
@@ -4045,7 +4048,7 @@ void releaseItem(const int player)
 				// get slot for item type
 				// if slot type is invalid, cancel.
 				auto slotName = items[selectedItem->type].item_slot;
-				Player::PaperDoll_t::PaperDollSlotType dollSlot = getPaperDollSlotFromItemType(*selectedItem);
+				Player::PaperDoll_t::PaperDollSlotType dollSlot = getPaperDollSlotFromItemType(*selectedItem, player);
 
 				if ( bPaperDollItem || slotName == ItemEquippableSlot::NO_EQUIP || dollSlot == Player::PaperDoll_t::PaperDollSlotType::SLOT_MAX )
 				{
@@ -6180,6 +6183,16 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
             txtDescription->setText(detailsTextString.c_str());
         }
         
+        const auto* samCustom = SAMItemData::custom(item); // S.A.M: lines from sam_customize_item
+        if ( samCustom && !samCustom->tooltip.empty() )
+        {
+            if ( detailsTextString != "" ) { detailsTextString += '\n'; }
+            detailsTextString += samCustom->tooltip;
+            frameDesc->setDisabled(false);
+            txtDescription->setTextColor(itemTooltip.detailsTextColor);
+            txtDescription->setText(detailsTextString.c_str());
+        }
+
         if ( detailsTextString == "" )
         {
             frameDesc->setDisabled(true);
@@ -9064,7 +9077,7 @@ void Player::Inventory_t::updateInventory()
 			if ( dollSlotsFrame && dollSlotsFrame->capturesMouseInRealtimeCoords() && players[player]->inventory_mode == INVENTORY_MODE_ITEM )
 			{
 				auto slotName = items[selectedItem->type].item_slot;
-				Player::PaperDoll_t::PaperDollSlotType dollSlot = getPaperDollSlotFromItemType(*selectedItem);
+				Player::PaperDoll_t::PaperDollSlotType dollSlot = getPaperDollSlotFromItemType(*selectedItem, player);
 				if ( dollSlot != Player::PaperDoll_t::PaperDollSlotType::SLOT_MAX )
 				{
 					bool drawSelectedSlotOnPaperDoll = true;
@@ -11353,6 +11366,7 @@ std::string getContextMenuOptionBindingName(const int player, const ItemContextM
 		case PROMPT_RETRIEVE_CHEST:
 		case PROMPT_INSPECT:
 		case PROMPT_DROPDOWN:
+		case PROMPT_SAM_ACTION:
 			return "MenuConfirm";
 		case PROMPT_DROP:
 			if ( players[player]->inventoryUI.useItemDropdownOnGamepad == Player::Inventory_t::GAMEPAD_DROPDOWN_COMPACT )
@@ -11421,6 +11435,8 @@ const char* getContextMenuLangEntry(const int player, const ItemContextMenuPromp
 			return Language::get(4040);
 		case PROMPT_SCEPTER_CHARGE:
 			return Language::get(6834);
+		case PROMPT_SAM_ACTION:
+			return SAMMpInput::itemActionLabel(player, item.type);
 		default:
 			return "Invalid";
 	}
@@ -11482,11 +11498,18 @@ std::vector<ItemContextMenuPrompts> getContextTooltipOptionsForItem(const int pl
 		{
 			options.erase(findAppraise);
 		}
+		// S.A.M: with no menu every entry needs a button of its own, and this one shares Confirm
+		auto samAction = std::find(options.begin(), options.end(), ItemContextMenuPrompts::PROMPT_SAM_ACTION);
+		if ( samAction != options.end() && std::count_if(options.begin(), options.end(),
+			[player](ItemContextMenuPrompts p) { return getContextMenuOptionBindingName(player, p) == "MenuConfirm"; }) > 1 )
+		{
+			options.erase(samAction);
+		}
 	}
 	return options;
 }
 
-std::vector<ItemContextMenuPrompts> getContextMenuOptionsForItem(const int player, Item* item)
+static std::vector<ItemContextMenuPrompts> samVanillaMenuOptions(const int player, Item* item)
 {
 	std::vector<ItemContextMenuPrompts> options;
 	if ( !item )
@@ -11834,6 +11857,25 @@ std::vector<ItemContextMenuPrompts> getContextMenuOptionsForItem(const int playe
 	}
 #endif // NDEBUG
 
+	return options;
+}
+
+// S.A.M: a mod's own entry (sam_set_item_action), above Appraise and Drop. Only on the player's own
+// things and only in the plain inventory: a shop, a chest or a crafting screen has its own list.
+std::vector<ItemContextMenuPrompts> getContextMenuOptionsForItem(const int player, Item* item)
+{
+	std::vector<ItemContextMenuPrompts> options = samVanillaMenuOptions(player, item);
+	if ( !item || !SAMMpInput::itemActionLabel(player, item->type) ) { return options; }
+	if ( !item->node || item->node->list != &stats[player]->inventory || openedChest[player]
+		|| players[player]->gui_mode == GUI_MODE_SHOP
+		|| GenericGUI[player].tinkerGUI.bOpen || GenericGUI[player].alchemyGUI.bOpen
+		|| GenericGUI[player].mailboxGUI.bOpen || GenericGUI[player].featherGUI.bOpen
+		|| GenericGUI[player].itemfxGUI.bOpen )
+	{
+		return options;
+	}
+	auto at = std::find_if(options.begin(), options.end(), [](ItemContextMenuPrompts p) { return p == PROMPT_APPRAISE || p == PROMPT_DROP; });
+	options.insert(at, PROMPT_SAM_ACTION);
 	return options;
 }
 

@@ -17,6 +17,7 @@
 #include "scores.hpp"
 #include "net.hpp"
 #include "sam_party.hpp"
+#include "sam_travel.hpp" // S.A.M: exits a script made (sam_spawn_exit)
 #include "collision.hpp"
 #include "player.hpp"
 #include "magic/magic.hpp"
@@ -1603,6 +1604,10 @@ void actCustomPortal(Entity* my)
 				else
 				{
 					messagePlayer(i, MESSAGE_INTERACTION, Language::get(507));
+				}
+				if ( SAMTravel::useExit(my, i) )
+				{
+					return; // S.A.M: a mod's exit, and the trip is armed
 				}
 				loadnextlevel = true;
 				Compendium_t::Events_t::previousCurrentLevel = currentlevel;

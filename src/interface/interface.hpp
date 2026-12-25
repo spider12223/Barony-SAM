@@ -2029,7 +2029,8 @@ enum ItemContextMenuPrompts {
 	PROMPT_UNEQUIP_FOR_DROP,
 	PROMPT_CLEAR_HOTBAR_SLOT,
 	PROMPT_COOK,
-	PROMPT_SCEPTER_CHARGE
+	PROMPT_SCEPTER_CHARGE,
+	PROMPT_SAM_ACTION // S.A.M: sam_set_item_action
 };
 
 std::vector<ItemContextMenuPrompts> getContextMenuOptionsForItem(const int player, Item* item);

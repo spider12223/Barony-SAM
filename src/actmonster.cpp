@@ -352,6 +352,20 @@ ShopkeeperPlayerHostility_t::ShopkeeperPlayerHostility_t()
 	reset();
 };
 
+// S.A.M: the item trait "hides_identity". What the wearer does is not put down to their face, as with a
+// bandit's mask (1 to 3, one for each colour); this number is kept apart from those.
+static const Uint8 SAM_HIDDEN_IDENTITY = 0x40;
+static bool samHidesIdentity(const int player)
+{
+	const Stat* const s = stats[player];
+	if ( !s || (players[player]->entity && players[player]->entity->isInvisible()) ) { return false; }
+	for ( const Item* worn : { s->helmet, s->mask, s->cloak, s->breastplate, s->gloves, s->shoes, s->amulet, s->ring, s->shield, s->weapon } )
+	{
+		if ( worn && samItemHasTrait(worn->type, SAMItemTrait::HIDES_IDENTITY) ) { return true; }
+	}
+	return false;
+}
+
 void ShopkeeperPlayerHostility_t::resetPlayerHostility(const int player, bool clearAll)
 {
 	if ( player < 0 || player >= MAXPLAYERS ) { return; }
@@ -395,6 +409,7 @@ void ShopkeeperPlayerHostility_t::resetPlayerHostility(const int player, bool cl
 			{
 				equipment = 1 + (stats[player]->mask->appearance % items[MASK_BANDIT].variations);
 			}
+			else if ( samHidesIdentity(player) ) { equipment = SAM_HIDDEN_IDENTITY; }
 			type |= (0x7F & (equipment)) << 9;
 		}
 
@@ -498,6 +513,7 @@ ShopkeeperPlayerHostility_t::PlayerRaceHostility_t* ShopkeeperPlayerHostility_t:
 		{
 			equipment = 1 + (stats[player]->mask->appearance % items[MASK_BANDIT].variations);
 		}
+		else if ( samHidesIdentity(player) ) { equipment = SAM_HIDDEN_IDENTITY; }
 		type |= (0x7F & (equipment)) << 9;
 	}
 
@@ -509,7 +525,7 @@ ShopkeeperPlayerHostility_t::PlayerRaceHostility_t* ShopkeeperPlayerHostility_t:
 	if ( playerHostility[player].find(type) == playerHostility[player].end() )
 	{
 		auto wantedLevel = NO_WANTED_LEVEL;
-		if ( equipment >= 1 && equipment <= 3 )
+		if ( (equipment >= 1 && equipment <= 3) || equipment == SAM_HIDDEN_IDENTITY )
 		{
 			wantedLevel = FAILURE_TO_IDENTIFY;
 		}
@@ -519,7 +535,7 @@ ShopkeeperPlayerHostility_t::PlayerRaceHostility_t* ShopkeeperPlayerHostility_t:
 	{
 		if ( playerHostility[player][type].wantedLevel == NO_WANTED_LEVEL )
 		{
-			if ( equipment >= 1 && equipment <= 3 )
+			if ( (equipment >= 1 && equipment <= 3) || equipment == SAM_HIDDEN_IDENTITY )
 			{
 				playerHostility[player][type].wantedLevel = FAILURE_TO_IDENTIFY;
 			}

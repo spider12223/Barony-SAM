@@ -25,6 +25,7 @@
 #include "collision.hpp"
 #include "sam_lua_runtime.hpp"
 #include "sam_js_runtime.hpp" // S.A.M scripting hooks
+#include "sam_event.hpp"
 #include "sam_loot.hpp"       // S.A.M: the "chest" roll context and world.on_fixture_loot for the lockpick capstone reward
 
 void Item::applySkeletonKey(int player, Entity& entity)
@@ -2084,20 +2085,9 @@ void Item::applyTinkeringCreation(Entity* parent, Entity* thrown)
 		const long long samX = (long long)((int)thrown->x >> 4);
 		const long long samY = (long long)((int)thrown->y >> 4);
 
-		SAMLua::Event ev;
-		ev.setName("world.on_item_deployed").i("item_type", (int)this->type)
+		if ( !SamEvent("world.on_item_deployed").i("item_type", (int)this->type)
 			.i("player", samThrower).i("x", samX).i("y", samY)
-			.i("status", (int)this->status).i("beatitude", (int)this->beatitude);
-		SAMLua::dispatchEvent(ev);
-		const bool samCancelledLua = SAMLua::lastDispatchCancelled();
-
-		SAMJs::Event jsev;
-		jsev.setName("world.on_item_deployed").i("item_type", (int)this->type)
-			.i("player", samThrower).i("x", samX).i("y", samY)
-			.i("status", (int)this->status).i("beatitude", (int)this->beatitude);
-		SAMJs::dispatchEvent(jsev);
-
-		if ( samCancelledLua || SAMJs::lastDispatchCancelled() )
+			.i("status", (int)this->status).i("beatitude", (int)this->beatitude).fire() )
 		{
 			return; // the mod built whatever belongs here
 		}

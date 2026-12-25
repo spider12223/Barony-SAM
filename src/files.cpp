@@ -31,6 +31,9 @@
 #include "init.hpp"
 #include "mod_tools.hpp"
 #include "ui/LoadingScreen.hpp"
+#ifndef EDITOR
+#include "sam_travel.hpp"
+#endif
 #ifdef EDITOR
 #include "editor.hpp"
 #endif
@@ -3743,6 +3746,9 @@ int physfsLoadMapFile(int levelToLoad, Uint32 seed, bool useRandSeed, int* check
 {
 	std::string mapsDirectory; // store the full file path here.
 	std::string line = "";
+#ifndef EDITOR
+	SAMTravel::noteMapLoaded(loadCustomNextMap); // S.A.M: a save has to name a map that is not in levels.txt
+#endif
 	if ( loadCustomNextMap.compare("") != 0 )
 	{
 		// S.A.M: honour a "gen:" tag so a portal can reach a GENERATED branch, not only a

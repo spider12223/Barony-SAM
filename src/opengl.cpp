@@ -25,6 +25,7 @@
 #include "sam_bodies.hpp" // custom creature body models (draw-site override)
 #include "sam_nametags.hpp" // a styled nametag's font and glow
 #include "sam_colors.hpp" // a mod's colour on an entity (sam_set_entity_color)
+#include "sam_tuning.hpp" // a mod's size for a creature (sam_set_body_scale)
 #include "sam_party.hpp" // party members keep their own colours
 #endif
 #include "init.hpp"
@@ -1435,6 +1436,13 @@ void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
     }
 
     v = vec4(entity->x * 2.f, -entity->z * 2.f - 1, entity->y * 2.f, 0.f);
+#ifndef EDITOR
+    double samX = entity->x, samY = entity->y, samZ = entity->z, samScale = 1.0;
+    if ( SAMTuning::scaleModel(entity, samX, samY, samZ, samScale) ) // S.A.M: sam_set_body_scale
+    {
+        v = vec4((float)(samX * 2.0), (float)(-samZ * 2.0 - 1.0), (float)(samY * 2.0), 0.f);
+    }
+#endif
     (void)translate_mat(&m, &t, &v); t = m;
 
 #ifndef EDITOR
@@ -1483,6 +1491,11 @@ void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
             v = vec4((float)(fx * 2.f), (float)(-samUp * 2.f), (float)(fy * 2.f), 0.f);
             (void)translate_mat(&m, &t, &v); t = m;
         }
+    }
+    if ( samScale != 1.0 )
+    {
+        v = vec4((float)samScale, (float)samScale, (float)samScale, 0.f);
+        (void)scale_mat(&m, &t, &v); t = m;
     }
 #endif
     v = vec4(entity->focalx * 2.f, -entity->focalz * 2.f, entity->focaly * 2.f, 0.f);

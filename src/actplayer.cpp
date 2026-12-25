@@ -23,6 +23,7 @@
 #include "monster.hpp"
 #include "net.hpp"
 #include "sam_party.hpp"
+#include "sam_tuning.hpp"      // S.A.M: how much worn gear weighs
 #include "collision.hpp"
 #include "player.hpp"
 #include "colors.hpp"
@@ -4317,6 +4318,14 @@ real_t Player::PlayerMovement_t::getMaximumSpeed()
 	return maxSpeed;
 }
 
+// S.A.M: sam_set_worn_weight. What a player wears may weigh more or less than the same thing in the bag.
+static int samWeightOf(const Item& item, Player& player, const int playernum)
+{
+	const double mult = SAMTuning::get(playernum, SAMTuning::WORN_WEIGHT);
+	if ( mult == 1.0 || !player.paperDoll.isItemOnDoll(item) ) { return item.getWeight(); }
+	return (int)(item.getWeight() * mult + 0.5);
+}
+
 int Player::PlayerMovement_t::getCharacterEquippedWeight()
 {
 	int weight = 0;
@@ -4330,7 +4339,7 @@ int Player::PlayerMovement_t::getCharacterEquippedWeight()
 			// getWeight() bounds-checks for itself, so this is purely the outer guard.
 			if ( item->type >= 0 && item->type < NUM_ITEM_SLOTS )
 			{
-				weight += item->getWeight();
+				weight += samWeightOf(*item, player, player.playernum);
 			}
 		}
 	}
@@ -4350,7 +4359,7 @@ int Player::PlayerMovement_t::getCharacterWeight()
 			// getWeight() bounds-checks for itself, so this is purely the outer guard.
 			if ( item->type >= 0 && item->type < NUM_ITEM_SLOTS )
 			{
-				weight += item->getWeight();
+				weight += samWeightOf(*item, player, player.playernum);
 			}
 		}
 	}

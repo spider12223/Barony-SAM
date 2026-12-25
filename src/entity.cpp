@@ -3517,21 +3517,9 @@ void Entity::modHP(int amount)
 		const long long samOrig  = (long long)( -amount );
 		SAMLua::beforeDamageBegin(samPlayer, samOrig);
 
-		SAMLua::Event ev; ev.setName("on_before_damage");
-		ev.i("player", samPlayer); ev.i("damage", samOrig);
-		ev.i("source_uid", 0);     ev.i("source_type", -1);
-		SAMLua::dispatchEvent(ev);
-
-		// Capture Lua's verdict NOW, between the two passes. The runtimes keep separate
-		// latches and the Lua one is reset by every dispatch -- a JS handler that fires a
-		// nested event (sam_fire_hook, sam_apply_effect, ...) re-enters SAMLua::dispatchEvent
-		// and overwrites it with the nested hook's verdict, silently discarding a Lua
-		// handler's `return false`. sam_event.cpp does exactly this for the converted sites.
-		const bool samLuaVeto = SAMLua::lastDispatchCancelled();
-		SAMJs::Event jsev; jsev.setName("on_before_damage");
-		jsev.i("player", samPlayer); jsev.i("damage", samOrig);
-		jsev.i("source_uid", 0);     jsev.i("source_type", -1);
-		SAMJs::dispatchEvent(jsev);
+		SamEvent samEv("on_before_damage");
+		samEv.i("player", samPlayer).i("damage", samOrig).i("source_uid", 0).i("source_type", -1);
+		const bool samAllowed = samEv.fire();
 
 		// Two ways to change this number, and they compose. sam_modify_damage is the original
 		// call-based path; `event.damage = x` is the general write-back every other event
@@ -3543,13 +3531,10 @@ void Entity::modHP(int amount)
 		// fallback would never report "untouched", and a script that used only the older
 		// sam_modify_damage would have its result silently overwritten by the unchanged
 		// original. A value that differs from what the engine put in is a real edit.
-		const long long samWritten = SAMLua::lastEventInt("damage", samOrig);
+		const long long samWritten = samEv.get("damage", samOrig);
 		if ( samWritten != samOrig ) { samFinal = samWritten; }
 		if ( samFinal < 0 ) { samFinal = 0; }
-		// A handler returning false means "this hit does not happen".
-		// Both runtimes, not just Lua: they keep separate latches, so reading one ignores a
-		// veto written in the other language.
-		if ( samLuaVeto || SAMJs::lastDispatchCancelled() ) { samFinal = 0; }
+		if ( !samAllowed ) { samFinal = 0; } // a handler returning false means "this hit does not happen"
 		amount = -(int)samFinal; // apply the (possibly rewritten) damage
 		if ( amount == 0 )
 		{
@@ -3575,20 +3560,15 @@ void Entity::modHP(int amount)
 		const long long samUid  = (long long)getUID();
 		const long long samType = entitystats ? (long long)entitystats->type : -1;
 
-		SAMLua::Event ev; ev.setName("on_before_monster_damage");
-		ev.i("monster_uid", samUid).i("monster_type", samType).i("damage", samOrig);
-		SAMLua::dispatchEvent(ev);
-
-		const bool samLuaVeto = SAMLua::lastDispatchCancelled();   // see on_before_damage above
-		SAMJs::Event jsev; jsev.setName("on_before_monster_damage");
-		jsev.i("monster_uid", samUid).i("monster_type", samType).i("damage", samOrig);
-		SAMJs::dispatchEvent(jsev);
+		SamEvent samEv("on_before_monster_damage");
+		samEv.i("monster_uid", samUid).i("monster_type", samType).i("damage", samOrig);
+		const bool samAllowed = samEv.fire();
 
 		long long samMonFinal = SAMLua::beforeMonsterDamageEnd();
-		const long long samMonWritten = SAMLua::lastEventInt("damage", samOrig);
+		const long long samMonWritten = samEv.get("damage", samOrig);
 		if ( samMonWritten != samOrig ) { samMonFinal = samMonWritten; }
 		if ( samMonFinal < 0 ) { samMonFinal = 0; }
-		if ( samLuaVeto || SAMJs::lastDispatchCancelled() ) { samMonFinal = 0; }
+		if ( !samAllowed ) { samMonFinal = 0; }
 		amount = -(int)samMonFinal;
 		if ( amount == 0 )
 		{
@@ -11316,6 +11296,27 @@ void Entity::attack(int pose, int charge, Entity* target)
 			// ranged weapons (bows)
 			else if ( isRangedWeapon(*myStats->weapon) )
 			{
+				// S.A.M: player.on_before_shot. A script may do something else instead of the arrow, and
+				// then nothing is heard, worn or spent.
+				if ( player >= 0 && multiplayer != CLIENT )
+				{
+					SamEvent samEv("player.on_before_shot");
+					samEv.i("player", player)
+						.i("weapon_uid", (long long)myStats->weapon->uid)
+						.i("weapon_type", (long long)myStats->weapon->type)
+						.i("ammo_type", rangedWeaponUseQuiverOnAttack(myStats) ? (long long)myStats->shield->type : -1);
+					if ( !samEv.fire() )
+					{
+						// A joiner's own game has already taken the arrow from their quiver: so does this copy.
+						if ( !players[player]->isLocalPlayer() && pose != MONSTER_POSE_RANGED_SHOOT2 && rangedWeaponUseQuiverOnAttack(myStats) && --myStats->shield->count <= 0 )
+						{
+							if ( myStats->shield->node ) { list_RemoveNode(myStats->shield->node); }
+							else { free(myStats->shield); }
+							myStats->shield = nullptr;
+						}
+						return;
+					}
+				}
 				if ( behavior == &actPlayer )
 				{
 					Compendium_t::Events_t::eventUpdate(skill[2], Compendium_t::CPDM_SHOTS_FIRED,

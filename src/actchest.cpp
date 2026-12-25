@@ -1559,6 +1559,10 @@ Item* Entity::addItemToChestFromInventory(int player, Item* item, int amount, bo
 			{
 				messagePlayer(player, MESSAGE_EQUIPMENT, Language::get(3218));
 			}
+			else if ( samItemHasTrait(item->type, SAMItemTrait::CANNOT_UNEQUIP) ) // S.A.M: it is not cursed
+			{
+				messagePlayer(player, MESSAGE_EQUIPMENT, Language::get(1089), item->getName());
+			}
 			else
 			{
 				messagePlayer(player, MESSAGE_EQUIPMENT, Language::get(1087));
