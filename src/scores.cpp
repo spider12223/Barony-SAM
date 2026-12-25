@@ -23,6 +23,7 @@
 #include "player.hpp"
 #include "sam_classes.hpp"   // SAM_CLASS_ID_BASE — custom class ids in save DLC validation
 #include "sam_world_state.hpp" // S.A.M: per-character mod state riding in additional_data
+#include "sam_party.hpp"       // S.A.M: party members waiting to come back ride with the followers
 #include "sam_items.hpp"       // S.A.M: custom items re-matched by name when a save is read
 #include "sam_races.hpp"       // S.A.M: a custom race re-matched by its id string when a save is read
 #include "sam_logger.hpp"
@@ -6173,10 +6174,15 @@ int SaveGameInfo::populateFromSession(const int playernum)
 			}
 
 			// followers
+			std::vector<Stat*> savedFollowers;
 			for ( node_t* node = stats[c]->FOLLOWERS.first;
 				node != nullptr; node = node->next ) {
 				auto entity = uidToEntity(*((Uint32*)node->element));
-				Stat* follower = entity ? entity->getStats() : nullptr;
+				if ( Stat* follower = entity ? entity->getStats() : nullptr ) { savedFollowers.push_back(follower); }
+			}
+			// S.A.M: party members waiting to come back are saved as this player's followers
+			for ( Stat* waiting : SAMParty::waitingFor(c) ) { savedFollowers.push_back(waiting); }
+			for ( Stat* follower : savedFollowers ) {
 				if ( follower ) {
 					SaveGameInfo::Player::stat_t stats;
 					stats.name = follower->name;

@@ -16,6 +16,7 @@
 #include "entity.hpp"
 #ifndef EDITOR
 #include "sam_bodies.hpp" // custom creature bodies on an invisible main entity
+#include "sam_nametags.hpp" // a mod's styled nametag over a creature
 #endif
 #include "player.hpp"
 #include "ui/Frame.hpp"
@@ -2057,6 +2058,80 @@ void temporarilyDisableDithering() {
     ditherDisabledTime = ticks;
 }
 
+#ifndef EDITOR
+// S.A.M: a creature a mod gave a styled nametag (sam_set_monster_nametag). True when S.A.M owns
+// that creature's tags, drawn or not, so the vanilla rules never draw a second name over it.
+// The vanilla tag's own hide rules still apply: line of sight (the sprite dithers out off the
+// camera's vismap before it gets here) and "show player nametags" (skill[3]).
+static bool samDrawStyledNametag(view_t* camera, Entity* tag, Entity* parent, int mode)
+{
+	if ( !SAMNametags::styleFor(parent->getUID()) ) { return false; }
+	const SAMNametags::Style* st = SAMNametags::styleForTag(tag);
+	if ( !st || tag->skill[3] != 0 ) { return true; }
+	if ( !st->everyone && multiplayer != CLIENT )
+	{
+		// only on its leader's own view, as the vanilla tag (a client is sent it only when it leads)
+		Stat* s = parent->getStats();
+		const int leader = (s && s->leader_uid) ? playerEntityMatchesUid(s->leader_uid) : -1;
+		if ( leader >= 0 && (!players[leader]->isLocalPlayer() || camera != &players[leader]->camera()) ) { return true; }
+	}
+	const real_t dx = camera->x * 16.0 - tag->x, dy = camera->y * 16.0 - tag->y;
+	const real_t reach = st->range * 16.0;
+	if ( dx * dx + dy * dy > reach * reach ) { return true; }
+	// the host reads the name live; a client has no Stat for a creature it does not lead
+	Stat* s = multiplayer == CLIENT ? nullptr : parent->getStats();
+	const std::string name = s ? s->name : st->name;
+	if ( name.empty() ) { return true; }
+	glDrawSpriteFromImage(camera, tag, name, mode);
+	if ( st->glow )
+	{
+		// A few motes rising straight up through the tag, each drifting a little and shrinking
+		// as it goes; partway up, each throws two small sparks that fly off and fade. A mote is
+		// the mod's glow_image when it has one, else a "+" in the tag's own font.
+		const real_t x = tag->x, y = tag->y, z = tag->z, sc = tag->scalex;
+		const real_t acrossX = -sin(camera->ang), acrossY = cos(camera->ang);
+		const bool image = !st->glowImage.empty();
+		auto mote = [&](real_t across, real_t up, real_t size) {
+			tag->x = x + acrossX * across;
+			tag->y = y + acrossY * across;
+			tag->z = z + up;
+			tag->scalex = tag->scaley = tag->scalez = size;
+			if ( image ) { glDrawSpriteFromImage(camera, tag, st->glowImage, mode, true); }
+			else { glDrawSpriteFromImage(camera, tag, "+", mode); }
+		};
+		constexpr int MOTES = 3, LIFE = 60;
+		for ( int i = 0; i < MOTES; ++i )
+		{
+			const Uint32 age = ticks + i * 23;
+			const real_t t = (age % LIFE) / (real_t)LIFE;
+			const Uint32 cycle = age / LIFE;
+			// each rise starts at its own place across the tag and drifts at most 1 unit
+			const real_t lane = ((cycle * 7 + i * 3) % 5 - 2) * 2.5;
+			const real_t across = lane + sin(i * 2.4 + ticks * 0.02) * 1.0;
+			const real_t up = 2.0 - t * 6.0;
+			const real_t size = sc * 0.5 * st->glowSize * (1.0 - 0.4 * t);
+			mote(across, up, size);
+			// the sparks: thrown at 35% of the rise, gone by 65%
+			constexpr real_t SPARK_FROM = 0.35, SPARK_SPAN = 0.30;
+			if ( t < SPARK_FROM || t >= SPARK_FROM + SPARK_SPAN ) { continue; }
+			const real_t s = (t - SPARK_FROM) / SPARK_SPAN;
+			for ( int k = 0; k < 2; ++k )
+			{
+				const real_t side = k == 0 ? -1.0 : 1.0;
+				const real_t angle = 0.5 + ((cycle * 13 + i * 5 + k * 3) % 7) * 0.12;   // radians above level
+				const real_t reach = 4.0 * s;
+				mote(across + side * cos(angle) * reach,
+					up - sin(angle) * reach + s * s * 1.5,   // z falls as it rises: up and out, then dropping a little
+					size * 0.4 * (1.0 - s));
+			}
+		}
+		tag->x = x; tag->y = y; tag->z = z;
+		tag->scalex = tag->scaley = tag->scalez = sc;
+	}
+	return true;
+}
+#endif
+
 void drawEntities3D(view_t* camera, int mode)
 {
 #ifndef EDITOR
@@ -2397,6 +2472,7 @@ void drawEntities3D(view_t* camera, int mode)
 #ifndef EDITOR
                 auto parent = uidToEntity(entity->parent);
                 if (parent) {
+                    if ( samDrawStyledNametag(camera, entity, parent, mode) ) { continue; }
                     if (multiplayer == CLIENT) {
 #ifdef USE_FMOD
 #ifndef EDITOR

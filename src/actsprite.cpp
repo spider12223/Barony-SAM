@@ -20,6 +20,9 @@
 #include "items.hpp"
 #include "player.hpp"
 #include "prng.hpp"
+#ifndef EDITOR
+#include "sam_nametags.hpp" // a styled tag whose creature is gone
+#endif
 
 /*-------------------------------------------------------------------------------
 
@@ -150,9 +153,15 @@ void actSpriteNametag(Entity* my)
 				my->z += parent->focalz / 2;
 			}
 		}
+#ifndef EDITOR
+		if ( auto style = SAMNametags::styleForTag(my) ) { my->z -= style->height; } // S.A.M: a styled tag's own height
+#endif
 	}
 	else
 	{
+#ifndef EDITOR
+		SAMNametags::tagRemoved(my->parent); // S.A.M: its creature died or left; drop a style it had
+#endif
 		my->flags[INVISIBLE] = true;
 		list_RemoveNode(my->mynode);
 	}

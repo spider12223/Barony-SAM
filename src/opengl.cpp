@@ -23,6 +23,9 @@
 #include "ui/MainMenu.hpp"
 #ifndef EDITOR
 #include "sam_bodies.hpp" // custom creature body models (draw-site override)
+#include "sam_nametags.hpp" // a styled nametag's font and glow
+#include "sam_colors.hpp" // a mod's colour on an entity (sam_set_entity_color)
+#include "sam_party.hpp" // party members keep their own colours
 #endif
 #include "init.hpp"
 #include "ui/Image.hpp"
@@ -795,6 +798,17 @@ static ConsoleVariable<Vector4> cvar_color_force_shield("/color_force_shield", V
 static ConsoleVariable<Vector4> cvar_color_reflector_shield("/color_reflector_shield", Vector4{ 0.8, 0.8, 0.0, 0.f });
 #endif
 
+// S.A.M: a party member (sam_party_spawn) is drawn like the player it stands in for, so it and its
+// limbs and gear keep their own colours instead of taking the ally colour swap below.
+static bool samKeepsOwnColours(Entity* entity) {
+#ifndef EDITOR
+    Entity* body = entity->behavior == &actMonster ? entity : uidToEntity(entity->parent);
+    return body && SAMParty::takesOrdersFreely(body);
+#else
+    return false;
+#endif
+}
+
 static void uploadLightUniforms(view_t* camera, Shader& shader, Entity* entity, int mode, bool remap) {
     const float cameraPos[4] = {(float)camera->x * 32.f, -(float)camera->z, (float)camera->y * 32.f, 1.f};
     GL_CHECK_ERR(glUniform4fv(shader.uniform("uCameraPos"), 1, cameraPos));
@@ -819,7 +833,7 @@ static void uploadLightUniforms(view_t* camera, Shader& shader, Entity* entity, 
                 remap.z.y = 1.f / 3.f;
                 remap.z.z = 1.f / 3.f;
             }
-            else if (entity->flags[USERFLAG2]) {
+            else if (entity->flags[USERFLAG2] && !samKeepsOwnColours(entity)) {
                 if ((entity->behavior != &actMonster /*&& entity->noColorChangeAllyLimb < 0.01*/) 
                     || monsterChangesColorWhenAlly(nullptr, entity)) {
                     // certain allies use G/B/R color map
@@ -892,6 +906,9 @@ static void uploadLightUniforms(view_t* camera, Shader& shader, Entity* entity, 
                 hsv.x = time * amp + 240;
                 HSVtoRGB(&remap.z, &hsv); // blue
             }
+#endif
+#ifndef EDITOR
+            SAMColors::remapModel(entity, (float*)&remap); // S.A.M: sam_set_entity_color
 #endif
             GL_CHECK_ERR(glUniformMatrix4fv(shader.uniform("uColorRemap"), 1, false, (float*)&remap));
         }
@@ -2125,6 +2142,19 @@ void glDrawSprite(view_t* camera, Entity* entity, int mode)
         uploadLightUniforms(camera, shader, entity, mode, false);
     }
 
+#ifndef EDITOR
+    // S.A.M: a sprite whose parent a mod coloured (its flames) is washed toward the colour
+    if ( mode == REALCOLORS )
+    {
+        GLfloat samFactor[4], samAdd[4];
+        if ( SAMColors::spriteLook(entity, samFactor, samAdd) )
+        {
+            GL_CHECK_ERR(glUniform4fv(shader.uniform("uLightFactor"), 1, samFactor));
+            GL_CHECK_ERR(glUniform4fv(shader.uniform("uColorAdd"), 1, samAdd));
+        }
+    }
+#endif
+
     if ( transparentDisableDepthBuffer )
     {
         GL_CHECK_ERR(glDepthMask(GL_FALSE));
@@ -2176,6 +2206,17 @@ void glDrawSpriteFromImage(view_t* camera, Entity* entity, std::string text, int
 	else if (entity->behavior == &actSpriteNametag) {
 		color = entity->skill[1];
 	}
+	const char* font = "fonts/pixel_maz.ttf#32#2";
+	bool glow = false;
+#ifndef EDITOR
+	// S.A.M: a tag a mod styled (sam_set_monster_nametag); its colour is already in skill[1]
+	if ( !useTextAsImgPath && entity->behavior == &actSpriteNametag ) {
+		if ( auto style = SAMNametags::styleForTag(entity) ) {
+			if ( !style->font.empty() ) { font = style->font.c_str(); }
+			glow = style->glow;
+		}
+	}
+#endif
 
     GLfloat w = 0.0;
     GLfloat h = 0.0;
@@ -2196,7 +2237,7 @@ void glDrawSpriteFromImage(view_t* camera, Entity* entity, std::string text, int
     else
     {
 	    auto rendered_text = Text::get(
-            text.c_str(), "fonts/pixel_maz.ttf#32#2",
+            text.c_str(), font,
 		    color, makeColor(0, 0, 0, 255));
 	    auto textureId = rendered_text->getTexID();
 
@@ -2280,7 +2321,9 @@ void glDrawSpriteFromImage(view_t* camera, Entity* entity, std::string text, int
 #else
     const float b = std::max(0.5f, camera->luminance * 4.f);
 #endif
-    const GLfloat factor[4] = { 1.f, 1.f, 1.f, 1.f };
+    // a glowing styled tag pulses softly, once every 1.5 s
+    const GLfloat pulse = glow ? 0.8f + 0.2f * sinf(ticks * 2.f * (float)PI / 75.f) : 1.f;
+    const GLfloat factor[4] = { pulse, pulse, pulse, 1.f };
     GL_CHECK_ERR(glUniform4fv(shader.uniform("uLightFactor"), 1, factor));
     const GLfloat light[4] = { b, b, b, 1.f };
     GL_CHECK_ERR(glUniform4fv(shader.uniform("uLightColor"), 1, light));

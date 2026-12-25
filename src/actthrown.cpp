@@ -1590,6 +1590,7 @@ void actThrown(Entity* my)
 										serverUpdatePlayerGameplayStats(parent->skill[2], STATISTICS_HEAL_BOT, heal);
 									}
 								}
+								samFireMonsterHealed(hit.entity, std::max(hit.entity->getHP() - postDmgHP, 0), parent, "potion");
 								usedpotion = true;
 								healingPotion = true;
 							}
@@ -1609,6 +1610,7 @@ void actThrown(Entity* my)
 										serverUpdatePlayerGameplayStats(parent->skill[2], STATISTICS_HEAL_BOT, heal);
 									}
 								}
+								samFireMonsterHealed(hit.entity, std::max(hit.entity->getHP() - postDmgHP, 0), parent, "potion");
 								usedpotion = true;
 								healingPotion = true;
 							}

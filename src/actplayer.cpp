@@ -44,6 +44,9 @@
 #include "playfab.hpp"
 #endif
 
+// S.A.M: set only where the Use key selects an entity, so the Show NPC Commands key never counts as a claimed use
+static bool s_samUseSelected[MAXPLAYERS] = {};
+
 bool settings_smoothmouse = false;
 bool usecamerasmoothing = false;
 bool disablemouserotationlimit = true;
@@ -10032,6 +10035,7 @@ void actPlayer(Entity* my)
 					}
 
 					selectedEntity[PLAYER_NUM] = entityClicked(&clickedOnGUI, false, PLAYER_NUM, clickType); // using objects
+					s_samUseSelected[PLAYER_NUM] = ( selectedEntity[PLAYER_NUM] != nullptr ); // S.A.M
 					if ( !selectedEntity[PLAYER_NUM] && !clickedOnGUI )
 					{
 						if ( clickType == ENTITY_CLICK_USE )
@@ -10531,6 +10535,16 @@ void actPlayer(Entity* my)
 					selectedEntity[PLAYER_NUM] = telekinesisTarget;
 					players[PLAYER_NUM]->magic.telekinesisTarget = 0;
 				}
+			}
+
+			// S.A.M: a mod claimed this use (modifier + use on your own companion), so neither the companion menu nor the rest of the use runs
+			const bool samViaUse = s_samUseSelected[PLAYER_NUM];
+			s_samUseSelected[PLAYER_NUM] = false;
+			if ( samViaUse && selectedEntity[PLAYER_NUM] != nullptr && !telekinesisTarget
+				&& SAMMpInput::takeClaimedUse(PLAYER_NUM, selectedEntity[PLAYER_NUM]) )
+			{
+				selectedEntity[PLAYER_NUM] = nullptr;
+				input.consumeBinaryToggle("Use");
 			}
 
 			if ( selectedEntity[PLAYER_NUM] != NULL )

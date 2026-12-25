@@ -91,3 +91,107 @@ The call site is marked `S.A.M` and does nothing unless a mod moves an item.
 |---|---|---|
 | `game.cpp` | `SAMAllyItems::tick` | an item move between a player and an ally waits for the next tick, then finishes and fires its event |
 | `menu.cpp` | `SAMAllyItems::onClear` | a new run, a restart in place included, drops the item moves still waiting |
+
+## Claimed use (unreleased)
+
+A mod can claim Use + a modifier key on a creature that follows the player (`sam_claim_use`). Two edits in `actPlayer`, both marked `S.A.M`. With no claim nothing happens: `takeClaimedUse` returns false at once and the companion menu opens as before.
+
+| file | call | what it is for |
+|---|---|---|
+| `actplayer.cpp` | `s_samUseSelected[PLAYER_NUM] = ...` (right after `entityClicked` in the Use path) | notes that the entity was selected by the Use key, so the Show NPC Commands key, which also fills `selectedEntity`, never counts as a claimed use |
+| `actplayer.cpp` | `SAMMpInput::takeClaimedUse` (just before Show NPC Commands) | reads and clears that flag; a claimed use on your own companion fires `player.on_use_entity` and skips the companion menu |
+
+## Escape on a mod's window (unreleased)
+
+A mod's modal panel hears Escape as `ui.on_cancel`, and the mod can close it. One edit in `game.cpp`, marked `S.A.M`. With no modal panel `takeEscape` returns false at once, and with a vanilla GUI open (`gui_mode` is not none) the call is not made: Escape works as before.
+
+| file | call | what it is for |
+|---|---|---|
+| `game.cpp` | `SAMUi::takeEscape` (the in-game Escape check, before `closeAllGUIs`) | fires `ui.on_cancel` for each modal panel on the player's screen, clears the Escape key and skips closing the GUIs for that press |
+
+## Monster tactics (unreleased)
+
+A mod can tell one creature to keep a distance, walk closer from too far, or retreat when hurt (`sam_set_monster_tactics`). All edits are marked `S.A.M`. A creature no mod named gets `Move::NONE` and takes Barony's own path.
+
+| file | call | what it is for |
+|---|---|---|
+| `actmonster.cpp` | `SAMMonsters::tacticalMove`, `stepBack` (the attack walk: the chase test, the back-away test and the facing code) | step back, stay or walk closer; it keeps facing its target |
+| `actmonster.cpp` | `SAMMonsters::noteOrder` (end of `monsterAllySendCommand`) | remembers wait or move, which both end in the DEFEND state, and an attack order that was taken |
+| `entity.cpp` | `SAMMonsters::retreatsNow` (`shouldRetreat`, just before the player-leader check) | `retreat_below`, which also works on a follower |
+| `entity.cpp` | `SAMMonsters::forgetTactics` (`~Entity`) | drops what was set for a creature that is gone |
+
+## Items a creature only carries (unreleased)
+
+A mod can mark an item in an ally's pockets as only carried (`sam_monster_keep_item`). The mark is a number no grid slot has in the item's `x` and `y` (`samItemKept`, `items.hpp`), which Barony saves for followers. All edits are marked `S.A.M`. Without a mod no item has it.
+
+| file | call | what it is for |
+|---|---|---|
+| `items.cpp` | `newItem` sets `x` and `y` to 0 | they were left as the memory was for a creature's item |
+| `items.cpp` | `samItemKept` in `itemNodeInInventory`, `spellbookNodeInInventory`, `getRangedWeaponItemNodeInInventory`, `getMeleeWeaponItemNodeInInventory` | the searches every creature uses to pick something from its pockets skip a kept item |
+| `monster_automaton.cpp` | `samItemKept` in `automatonRecycleItem` | an automaton does not melt it |
+| `entity.cpp` | `samItemKept` in `monsterHasSpellbook` | a kept book is not one it knows |
+| `magic/magic.cpp` | `samItemKept` in `spellEffectPolymorph` | a polymorphed ally gets new copies of its items; a kept one stays kept |
+
+## Monster spell casts and healing (unreleased)
+
+Two events for mods, sent by the host only. With no script loaded nothing listens.
+
+| file | call | what it is for |
+|---|---|---|
+| `magic/castSpell.cpp` | `world.on_monster_spell_cast` (in `castSpell`, once the cast goes out) | a monster casts a spell; a zap from a magic staff in its hand does not fire it |
+| `magic/spell.cpp`, `magic/magic.hpp` | `samFireMonsterHealed` | the shared body of `world.on_monster_healed`; nothing for a player, on a client or for 0 HP |
+| `magic/castSpell.cpp`, `magic/actmagic.cpp` | `samFireMonsterHealed` (where a healing spell gives a creature HP) | says how much came back and who healed; a creature healing itself counts |
+| `actthrown.cpp` | `samFireMonsterHealed` (the two healing potions) | the same for a thrown potion |
+
+## Styled nametags (unreleased)
+
+A mod can give one creature its own nametag (`sam_set_monster_nametag`). The tag is Barony's own sprite, restyled. A creature with no style takes Barony's path.
+
+| file | call | what it is for |
+|---|---|---|
+| `draw.cpp` | `samDrawStyledNametag` (in `drawEntities3D`) | draws a styled creature's one tag and its motes, by the style's range and Barony's own hide rules |
+| `opengl.cpp` | `SAMNametags::styleForTag` (in `glDrawSpriteFromImage`) | the tag's font, and a soft pulse when it glows |
+| `actsprite.cpp` | `SAMNametags::styleForTag`, `tagRemoved` (in `actSpriteNametag`) | the tag's height; a style is dropped with its creature |
+| `game.cpp` | `SAMNametags::followerLeaving`, `followerArrived` (the floor change) | a follower keeps its style on the next floor |
+
+## Colour on an entity (unreleased)
+
+A mod can colour an entity's model and its flames (`sam_set_entity_color`). An entity with no colour is drawn as before.
+
+| file | call | what it is for |
+|---|---|---|
+| `opengl.cpp` | `SAMColors::remapModel` (in `uploadLightUniforms`) | the model, with a creature's limbs and gear |
+| `opengl.cpp` | `SAMColors::spriteLook` (in `glDrawSprite`) | washes the flames of a coloured thing toward its colour |
+| `magic/actmagic.cpp` | `fx->parent = my->parent` (in `actParticleAestheticOrbit`) | a flame names what is burning, so its colour can be found; set with no mod loaded too |
+
+## Party members: own colours, and waiting in the save (unreleased)
+
+| file | call | what it is for |
+|---|---|---|
+| `opengl.cpp` | `samKeepsOwnColours` (in `uploadLightUniforms`) | a party member skips the ally colour swap and keeps its own colours |
+| `scores.cpp` | `SAMParty::waitingFor` (in `populateFromSession`) | members waiting to come back are saved with their leader's followers |
+| `menu.cpp` | `SAMParty::keepWaiting` (in `doNewGame`, two places) | on a load, a member with no room beside its leader, or whose leader is not in the game, waits for the next floor |
+
+## Pictures on an ally's bar (unreleased)
+
+| file | call | what it is for |
+|---|---|---|
+| `ui/GameUI.cpp` | `SAMHud::noteFollowerBar` (in `updateAllyBarFrame`) | where a follower's bar is and how faded, for a picture that rides on it (`sam_hud_follower_image`) |
+
+## Lobby card preview and note (unreleased)
+
+A mod's lobby card can show a character in its slot and a few lines under the card. A card without them looks as before.
+
+| file | call | what it is for |
+|---|---|---|
+| `ui/MainMenu.cpp` | `samDressSlot` | dresses the empty slot's hidden character for the preview and puts it back afterwards, unless a player took the slot |
+| `ui/MainMenu.cpp` | `samDressed` (the slot character's visibility, and a new lobby) | shows the dressed character; a new lobby starts with none |
+| `ui/MainMenu.cpp` | `samCard.note` | the strip of lines under the card, which is made wider and taller to fit |
+
+## Start values of a new item (unreleased)
+
+These run with no mod loaded too.
+
+| file | call | what it is for |
+|---|---|---|
+| `items.cpp`, `items.hpp` | `newItem` sets `forcedPickupByPlayer` to false (`x` and `y`: see "Items a creature only carries") | it was left as the memory was, so a creature could refuse to swap gear |

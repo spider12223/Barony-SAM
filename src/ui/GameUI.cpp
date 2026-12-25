@@ -6,6 +6,7 @@
 #include "sam_spells.hpp"  // S.A.M custom spell icon in the "new spell learned" popup
 #include "sam_races.hpp"   // S.A.M custom race: its own name on the character sheet
 #include "sam_logger.hpp"
+#include "sam_hud.hpp"    // S.A.M: a mod picture riding on a follower's ally bar
 #include "MainMenu.hpp"
 #include "Frame.hpp"
 #include "Image.hpp"
@@ -2265,6 +2266,17 @@ void updateAllyBarFrame(const int player, Frame* baseFrame, int activeBars, int 
 			currentY += pos.h;
 		}
 		entryFrame->setSize(pos);
+#ifndef EDITOR
+		// S.A.M: where this follower's bar is, for a mod picture riding on it (sam_hud_follower_image).
+		// The selected follower is laid out twice, in the list and then as the title row on top; the
+		// title row comes second, so it is the one remembered.
+		if ( !bPlayerBars && !followerBar.dummy && !entryFrame->isDisabled() )
+		{
+			const SDL_Rect abs = entryFrame->getAbsoluteSize();
+			SAMHud::noteFollowerBar(player, (*it).first, abs.x, abs.y, abs.w, abs.h,
+				(entryFrame->getOpacity() / 100.0) * (baseFrame->getOpacity() / 100.0));
+		}
+#endif
 
 		auto hpFrame = entryFrame->findFrame("hp");
 		auto hpMid = hpFrame->findImage("hp img mid");

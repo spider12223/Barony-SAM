@@ -49,6 +49,7 @@
 #include "sam_net.hpp"   // S.A.M: multiplayer channels (tick / clear)
 #include "sam_mp_input.hpp" // S.A.M: revive answers on the level change, leave events, input polling
 #include "sam_mp_entities.hpp" // S.A.M: per-floor replication tables for script-made entities
+#include "sam_nametags.hpp" // S.A.M: a follower's styled nametag crosses the floor with it
 #include "sam_lua_runtime.hpp"
 #include "sam_items.hpp"       // SAMItems::drainDestroyQueue (deferred item destruction)
 #include "sam_event.hpp"      // SamEvent: one build, both runtimes
@@ -2068,6 +2069,7 @@ void gameLogic(void)
 									newNode->element = followerStats->copyStats();
 									newNode->deconstructor = &statDeconstructor;
 									newNode->size = sizeof(followerStats);
+									SAMNametags::followerLeaving(follower, (Stat*)newNode->element); // S.A.M: a styled nametag goes with it
 								}
 							}
 						}
@@ -2601,6 +2603,8 @@ void gameLogic(void)
                                         nametag->skill[0] = c;
                                         nametag->skill[1] = playerColor(c, colorblind_lobby, true);
                                     }
+									// S.A.M: its styled nametag, after the engine's own tag so that one is restyled
+									SAMNametags::followerArrived(tempStats, monster);
 
 									if ( !FollowerMenu[c].recentEntity && players[c]->isLocalPlayer() )
 									{
@@ -7971,6 +7975,13 @@ int main(int argc, char** argv)
 						{
 							if ( !players[i]->shootmode )
 							{
+								// S.A.M: Escape over a mod's modal panel goes to the mod (ui.on_cancel), not to closeAllGUIs.
+								// Returns false at once with no such panel, and with a vanilla GUI open Barony handles Escape.
+								if ( escapePressed && players[i]->gui_mode == GUI_MODE_NONE && SAMUi::takeEscape(i) )
+								{
+									keystatus[SDLK_ESCAPE] = false;
+									break;
+								}
 								players[i]->closeAllGUIs(CLOSEGUI_ENABLE_SHOOTMODE, CLOSEGUI_CLOSE_ALL);
 								players[i]->characterSheet.attributespage = 0;
 								if (escapePressed) {

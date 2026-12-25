@@ -1102,6 +1102,9 @@ void spell_magicMap(int player, int radius, int x, int y); //Magics the map. I m
 void spell_detectFoodEffectOnMap(int player);
 void spell_summonFamiliar(int player); // summons some familiars.
 void spell_changeHealth(Entity* entity, int amount, bool overdrewFromHP = false, bool doMessage = true); //This function changes an entity's health.
+// S.A.M: tell scripts a creature was healed (world.on_monster_healed). amount is the HP that actually
+// came back; nothing fires for 0 or less, for a player, or on a client. healer may be null.
+void samFireMonsterHealed(Entity* healed, int amount, Entity* healer, const char* source);
 
 //-----Spell Casting Animation-----
 //The two hand animation functions.

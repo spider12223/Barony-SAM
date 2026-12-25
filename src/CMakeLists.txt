@@ -135,6 +135,7 @@ list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_lobby.cpp" # mod slot actions and lobby cards -- game only (net code)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_party.cpp" # party members -- game only (entity and monster code)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_ally_items.cpp" # gear on allies -- game only (entity and monster code)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_nametags.cpp" # styled nametags -- game only (entity sprites and net code)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_camera.cpp" # script camera control — game only (needs cameras[] and the renderer)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_combat.cpp" # species damage resistance + on_damage_multiplier — game only (entity.cpp is not in EDITOR_SOURCES)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_world_state.cpp" # per-character mod state inside the savegame
@@ -158,6 +159,7 @@ list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_spells.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_models.cpp" # custom .vox models — game only (needs GL: generateVBOs)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_bodies.cpp" # custom creature body models — game only (draw-site override)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_colors.cpp" # a mod's colour on an entity -- game only (draw-site hooks and net code)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_backup.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_test.cpp" # -samtest: run a mod's own tests unattended -- game only (needs Mods::loadMods and mainloop)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_lua_runtime.cpp"

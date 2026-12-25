@@ -15,6 +15,7 @@ See LICENSE for details.
 #include "entity.hpp"
 #ifndef EDITOR
 #include "sam_bodies.hpp" // custom creature body models
+#include "sam_monsters.hpp" // sam_set_monster_tactics: retreat_below, and forgetting a creature that is gone
 #endif
 #include "sam_items.hpp" // custom weapon skill (weapon_skill); "worn_like" for hats, masks, gloves, boots
 #include "items.hpp"
@@ -171,6 +172,7 @@ Entity::~Entity()
 	// all) cannot accumulate entries. Guarded inside by an empty-map check, so vanilla pays
 	// one integer compare per entity destruction.
 	SAMBodies::forget(uid);
+	SAMMonsters::forgetTactics(uid);
 #endif
 	node_t* node;
 	//node_t *node2;
@@ -26923,6 +26925,14 @@ bool Entity::shouldRetreat(Stat& myStats)
 		}
 	}
 
+#ifndef EDITOR
+	// S.A.M: a mod may ask a creature to retreat when hurt, followers included (sam_set_monster_tactics)
+	if ( SAMMonsters::retreatsNow(this, &myStats) )
+	{
+		return true;
+	}
+#endif
+
 	Entity* leader = monsterAllyGetPlayerLeader();
 	if ( leader )
 	{
@@ -27061,7 +27071,7 @@ bool Entity::monsterHasSpellbook(int spellbookType)
 	for ( node_t* node = myStats->inventory.first; node; node = node->next )
 	{
 		Item* item = static_cast<Item*>(node->element);
-		if ( !item )
+		if ( !item || samItemKept(item) )   // S.A.M: not one only carried
 		{
 			continue;
 		}

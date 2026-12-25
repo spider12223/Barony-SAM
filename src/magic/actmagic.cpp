@@ -3938,6 +3938,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 									if ( heal > 0 )
 									{
 										spawnDamageGib(hit.entity, -heal, DamageGib::DMG_HEAL, DamageGibDisplayType::DMG_GIB_NUMBER, true);
+										samFireMonsterHealed(hit.entity, heal, parent, "spell");
 									}
 									playSoundEntity(hit.entity, 168, 128);
 									spawnMagicEffectParticles(hit.entity->x, hit.entity->y, hit.entity->z, 169);
@@ -8676,6 +8677,7 @@ void actParticleAestheticOrbit(Entity* my)
 							fx->focalz = my->focalz;
 							if ( my->skill[1] == PARTICLE_EFFECT_FLAMES_BURNING )
 							{
+								fx->parent = my->parent; // S.A.M: names what burns, for its flame colour (sam_set_entity_color)
 								fx->scalex = 0.5;
 								fx->scaley = fx->scalex;
 								fx->scalez = fx->scalex;
@@ -20609,6 +20611,7 @@ void actRadiusMagic(Entity* my)
 					if ( heal > 0 )
 					{
 						spawnDamageGib(ent, -heal, DamageGib::DMG_HEAL, DamageGibDisplayType::DMG_GIB_NUMBER, true);
+						samFireMonsterHealed(ent, heal, caster, "spell");
 						if ( caster )
 						{
 							if ( caster->behavior == &actPlayer )
@@ -20638,6 +20641,7 @@ void actRadiusMagic(Entity* my)
 					if ( heal > 0 )
 					{
 						spawnDamageGib(ent, -heal, DamageGib::DMG_HEAL, DamageGibDisplayType::DMG_GIB_NUMBER, true);
+						samFireMonsterHealed(ent, heal, caster, "spell");
 						if ( caster )
 						{
 							if ( caster->behavior == &actPlayer )

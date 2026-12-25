@@ -196,6 +196,10 @@ Item* newItem(const ItemType type, const Status status, const Sint16 beatitude, 
 		exit(1);
 	}
 
+	item->forcedPickupByPlayer = false;   // S.A.M: malloc leaves it as it finds the memory; the AI reads it
+	item->x = 0;   // S.A.M: the same; a creature's item never got a place, and samItemKept reads it
+	item->y = 0;
+
 	//item->captured_monster = nullptr;
 
 	// add the item to the inventory
@@ -6933,7 +6937,7 @@ node_t* itemNodeInInventory(const Stat* const myStats, Sint32 itemToFind, const 
 	{
 		nextnode = node->next;
 		Item* item = static_cast<Item*>(node->element);
-		if ( item != nullptr )
+		if ( item != nullptr && !samItemKept(item) )   // S.A.M: only carried
 		{
 			if ( cat >= WEAPON && itemCategory(item) == cat )
 			{
@@ -6987,7 +6991,7 @@ node_t* spellbookNodeInInventory(const Stat* const myStats, const int spellIDToF
 	for ( node_t* node = myStats->inventory.first; node != nullptr; node = node->next )
 	{
 		Item* item = static_cast<Item*>(node->element);
-		if ( item != nullptr && itemCategory(item) == SPELLBOOK && getSpellIDFromSpellbook(item->type) == spellIDToFind )
+		if ( item != nullptr && !samItemKept(item) && itemCategory(item) == SPELLBOOK && getSpellIDFromSpellbook(item->type) == spellIDToFind )   // S.A.M: not one only carried
 		{
 			return node;
 		}
@@ -7015,7 +7019,7 @@ node_t* getRangedWeaponItemNodeInInventory(const Stat* const myStats, const bool
 	for ( node_t* node = myStats->inventory.first; node != nullptr; node = node->next )
 	{
 		Item* item = static_cast<Item*>(node->element);
-		if ( item != nullptr )
+		if ( item != nullptr && !samItemKept(item) )   // S.A.M: only carried
 		{
 			if ( isRangedWeapon(*item) )
 			{
@@ -7041,7 +7045,7 @@ node_t* getMeleeWeaponItemNodeInInventory(const Stat* const myStats)
 	for ( node_t* node = myStats->inventory.first; node != nullptr; node = node->next )
 	{
 		Item* item = static_cast<Item*>(node->element);
-		if ( item != nullptr )
+		if ( item != nullptr && !samItemKept(item) )   // S.A.M: only carried
 		{
 			if ( isMeleeWeapon(*item) )
 			{

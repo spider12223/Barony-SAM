@@ -1570,7 +1570,7 @@ void Entity::automatonRecycleItem()
 		}
 		nextnode = node->next;
 		Item* item = (Item*)node->element;
-		if ( item != nullptr )
+		if ( item != nullptr && !samItemKept(item) )   // S.A.M: only carried
 		{
 			if ( (itemCategory(item) == WEAPON || itemCategory(item) == THROWN || itemCategory(item) == ARMOR)
 				&& item->status > BROKEN )
