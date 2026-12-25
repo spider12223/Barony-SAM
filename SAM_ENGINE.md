@@ -9,7 +9,8 @@ makes to the engine, on top of the original Barony git history.
 |---|---|
 | `upstream-base` | upstream Barony commit `962a5ce3`, the point S.A.M forked from (4 commits after `v5.0.2`) |
 | `sam-framework` | `upstream-base` plus every S.A.M engine change |
-| `sam-v3.15.0` | the tip of `sam-framework`, matching S.A.M Framework v3.15.0 (commit `739f540`) |
+| `sam-v3.16.0` | the tip of `sam-framework`, matching S.A.M Framework v3.16.0 (commit `ec21b8b`) |
+| `sam-v3.15.0` | the engine as of S.A.M Framework v3.15.0 (commit `739f540`) |
 | `sam-v3.14.1` | the engine as of S.A.M Framework v3.14.1 (commit `8e64e7f`) |
 | `sam-v3.14.0` | the engine as of S.A.M Framework v3.14.0 (commit `fa913ac`) |
 | `sam-v3.13.0` | the engine as of S.A.M Framework v3.13.0 (commit `9c57276`) |
@@ -32,8 +33,10 @@ v3.4.0 is one commit, `S.A.M Framework v3.4.0: engine integration`, v3.5.0 to v3
 `S.A.M Framework v3.13.0: engine changes from v3.12.2 to v3.13.0`, v3.14.0 is RumpleIVSkin's party, lobby
 and ally-items branch (pull request #1, merged with its commits) and one more,
 `S.A.M Framework v3.14.0: engine changes from v3.13.0 to v3.14.0`, v3.14.1 is one more,
-`S.A.M Framework v3.14.1: engine changes from v3.14.0 to v3.14.1`, and v3.15.0 is one more,
-`S.A.M Framework v3.15.0: engine changes from v3.14.1 to v3.15.0`. Build a `sam-vX.Y.Z` tag against the
+`S.A.M Framework v3.14.1: engine changes from v3.14.0 to v3.14.1`, v3.15.0 is one more,
+`S.A.M Framework v3.15.0: engine changes from v3.14.1 to v3.15.0`, and v3.16.0 is RumpleIVSkin's companion
+tools branch (pull request #2, merged with its commits) and one more,
+`S.A.M Framework v3.16.0: engine changes from v3.15.0 to v3.16.0`. Build a `sam-vX.Y.Z` tag against the
 SAM-Framework tag `vX.Y.Z` with the same number.
 
 ## Finding the hooks
@@ -71,7 +74,7 @@ The build expects the framework as a sibling folder named `SAM-Framework`:
 ```
 workspace/
   Barony/          this repo
-  SAM-Framework/   https://github.com/spider12223/SAM-Framework  (tag v3.15.0)
+  SAM-Framework/   https://github.com/spider12223/SAM-Framework  (tag v3.16.0)
 ```
 
 `CMakeLists.txt` and `src/CMakeLists.txt` add `../SAM-Framework/framework` to the include path and
@@ -92,7 +95,7 @@ The call site is marked `S.A.M` and does nothing unless a mod moves an item.
 | `game.cpp` | `SAMAllyItems::tick` | an item move between a player and an ally waits for the next tick, then finishes and fires its event |
 | `menu.cpp` | `SAMAllyItems::onClear` | a new run, a restart in place included, drops the item moves still waiting |
 
-## Claimed use (unreleased)
+## Claimed use (3.16.0, contributed by RumpleIVSkin)
 
 A mod can claim Use + a modifier key on a creature that follows the player (`sam_claim_use`). Two edits in `actPlayer`, both marked `S.A.M`. With no claim nothing happens: `takeClaimedUse` returns false at once and the companion menu opens as before.
 
@@ -101,7 +104,7 @@ A mod can claim Use + a modifier key on a creature that follows the player (`sam
 | `actplayer.cpp` | `s_samUseSelected[PLAYER_NUM] = ...` (right after `entityClicked` in the Use path) | notes that the entity was selected by the Use key, so the Show NPC Commands key, which also fills `selectedEntity`, never counts as a claimed use |
 | `actplayer.cpp` | `SAMMpInput::takeClaimedUse` (just before Show NPC Commands) | reads and clears that flag; a claimed use on your own companion fires `player.on_use_entity` and skips the companion menu |
 
-## Escape on a mod's window (unreleased)
+## Escape on a mod's window (3.16.0, contributed by RumpleIVSkin)
 
 A mod's modal panel hears Escape as `ui.on_cancel`, and the mod can close it. One edit in `game.cpp`, marked `S.A.M`. With no modal panel `takeEscape` returns false at once, and with a vanilla GUI open (`gui_mode` is not none) the call is not made: Escape works as before.
 
@@ -109,7 +112,7 @@ A mod's modal panel hears Escape as `ui.on_cancel`, and the mod can close it. On
 |---|---|---|
 | `game.cpp` | `SAMUi::takeEscape` (the in-game Escape check, before `closeAllGUIs`) | fires `ui.on_cancel` for each modal panel on the player's screen, clears the Escape key and skips closing the GUIs for that press |
 
-## Monster tactics (unreleased)
+## Monster tactics (3.16.0, contributed by RumpleIVSkin)
 
 A mod can tell one creature to keep a distance, walk closer from too far, or retreat when hurt (`sam_set_monster_tactics`). All edits are marked `S.A.M`. A creature no mod named gets `Move::NONE` and takes Barony's own path.
 
@@ -120,7 +123,7 @@ A mod can tell one creature to keep a distance, walk closer from too far, or ret
 | `entity.cpp` | `SAMMonsters::retreatsNow` (`shouldRetreat`, just before the player-leader check) | `retreat_below`, which also works on a follower |
 | `entity.cpp` | `SAMMonsters::forgetTactics` (`~Entity`) | drops what was set for a creature that is gone |
 
-## Items a creature only carries (unreleased)
+## Items a creature only carries (3.16.0, contributed by RumpleIVSkin)
 
 A mod can mark an item in an ally's pockets as only carried (`sam_monster_keep_item`). The mark is a number no grid slot has in the item's `x` and `y` (`samItemKept`, `items.hpp`), which Barony saves for followers. All edits are marked `S.A.M`. Without a mod no item has it.
 
@@ -132,7 +135,7 @@ A mod can mark an item in an ally's pockets as only carried (`sam_monster_keep_i
 | `entity.cpp` | `samItemKept` in `monsterHasSpellbook` | a kept book is not one it knows |
 | `magic/magic.cpp` | `samItemKept` in `spellEffectPolymorph` | a polymorphed ally gets new copies of its items; a kept one stays kept |
 
-## Monster spell casts and healing (unreleased)
+## Monster spell casts and healing (3.16.0, contributed by RumpleIVSkin)
 
 Two events for mods, sent by the host only. With no script loaded nothing listens.
 
@@ -143,7 +146,7 @@ Two events for mods, sent by the host only. With no script loaded nothing listen
 | `magic/castSpell.cpp`, `magic/actmagic.cpp` | `samFireMonsterHealed` (where a healing spell gives a creature HP) | says how much came back and who healed; a creature healing itself counts |
 | `actthrown.cpp` | `samFireMonsterHealed` (the two healing potions) | the same for a thrown potion |
 
-## Styled nametags (unreleased)
+## Styled nametags (3.16.0, contributed by RumpleIVSkin)
 
 A mod can give one creature its own nametag (`sam_set_monster_nametag`). The tag is Barony's own sprite, restyled. A creature with no style takes Barony's path.
 
@@ -154,7 +157,7 @@ A mod can give one creature its own nametag (`sam_set_monster_nametag`). The tag
 | `actsprite.cpp` | `SAMNametags::styleForTag`, `tagRemoved` (in `actSpriteNametag`) | the tag's height; a style is dropped with its creature |
 | `game.cpp` | `SAMNametags::followerLeaving`, `followerArrived` (the floor change) | a follower keeps its style on the next floor |
 
-## Colour on an entity (unreleased)
+## Colour on an entity (3.16.0, contributed by RumpleIVSkin)
 
 A mod can colour an entity's model and its flames (`sam_set_entity_color`). An entity with no colour is drawn as before.
 
@@ -162,9 +165,9 @@ A mod can colour an entity's model and its flames (`sam_set_entity_color`). An e
 |---|---|---|
 | `opengl.cpp` | `SAMColors::remapModel` (in `uploadLightUniforms`) | the model, with a creature's limbs and gear |
 | `opengl.cpp` | `SAMColors::spriteLook` (in `glDrawSprite`) | washes the flames of a coloured thing toward its colour |
-| `magic/actmagic.cpp` | `fx->parent = my->parent` (in `actParticleAestheticOrbit`) | a flame names what is burning, so its colour can be found; set with no mod loaded too |
+| `magic/actmagic.cpp` | `SAMColors::get`, `fx->parent = my->parent` (in `actParticleAestheticOrbit`) | a flame names what is burning, so its colour can be found; only while a mod colours that thing |
 
-## Party members: own colours, and waiting in the save (unreleased)
+## Party members: own colours, and waiting in the save (3.16.0, contributed by RumpleIVSkin)
 
 | file | call | what it is for |
 |---|---|---|
@@ -172,13 +175,13 @@ A mod can colour an entity's model and its flames (`sam_set_entity_color`). An e
 | `scores.cpp` | `SAMParty::waitingFor` (in `populateFromSession`) | members waiting to come back are saved with their leader's followers |
 | `menu.cpp` | `SAMParty::keepWaiting` (in `doNewGame`, two places) | on a load, a member with no room beside its leader, or whose leader is not in the game, waits for the next floor |
 
-## Pictures on an ally's bar (unreleased)
+## Pictures on an ally's bar (3.16.0, contributed by RumpleIVSkin)
 
 | file | call | what it is for |
 |---|---|---|
 | `ui/GameUI.cpp` | `SAMHud::noteFollowerBar` (in `updateAllyBarFrame`) | where a follower's bar is and how faded, for a picture that rides on it (`sam_hud_follower_image`) |
 
-## Lobby card preview and note (unreleased)
+## Lobby card preview and note (3.16.0, contributed by RumpleIVSkin)
 
 A mod's lobby card can show a character in its slot and a few lines under the card. A card without them looks as before.
 
@@ -188,10 +191,20 @@ A mod's lobby card can show a character in its slot and a few lines under the ca
 | `ui/MainMenu.cpp` | `samDressed` (the slot character's visibility, and a new lobby) | shows the dressed character; a new lobby starts with none |
 | `ui/MainMenu.cpp` | `samCard.note` | the strip of lines under the card, which is made wider and taller to fit |
 
-## Start values of a new item (unreleased)
+## Start values of a new item (3.16.0, contributed by RumpleIVSkin)
 
 These run with no mod loaded too.
 
 | file | call | what it is for |
 |---|---|---|
 | `items.cpp`, `items.hpp` | `newItem` sets `forcedPickupByPlayer` to false (`x` and `y`: see "Items a creature only carries") | it was left as the memory was, so a creature could refuse to swap gear |
+
+## Unattended two-machine test (3.16.0)
+
+`-samtest=<mod>` with `-samtesthost=<port>` or `-samtestjoin=<addr:port>` plays a mod's test as a real online game (see the
+framework's `sam_test.hpp`). Without those switches nothing runs.
+
+| file | call | what it is for |
+|---|---|---|
+| `game.cpp` | `MainMenu::samTestLobby` (just before `doMainMenu`) | called only when the command line gave a lobby role |
+| `ui/MainMenu.cpp`, `ui/MainMenu.hpp` | `samTestLobby` | hosts or joins through the menu's own LAN path and stands ready |

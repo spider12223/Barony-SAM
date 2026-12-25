@@ -11,6 +11,7 @@
 #define MAX_SPLITSCREEN 4
 
 namespace MainMenu {
+	void samTestLobby(); // S.A.M: -samtesthost / -samtestjoin, an unattended two-machine test
     extern int pause_menu_owner; // which player is driving the pause menu
 	extern bool cursor_delete_mode; // if true, mouse cursor displays an extra glyph to denote delete mode (used to delete save games)
 	extern Frame* main_menu_frame; // root main menu node

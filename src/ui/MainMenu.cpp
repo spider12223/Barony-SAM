@@ -5,6 +5,7 @@
 #include <algorithm>
 #include "MainMenu.hpp"
 #include "sam_lobby.hpp"
+#include "sam_test.hpp"
 #include "sam_party.hpp"
 #include "Frame.hpp"
 #include "Image.hpp"
@@ -19500,7 +19501,7 @@ failed:
 		}
 	}
 
-	// S.A.M (unreleased): a mod card's preview dresses the slot's own lobby character, which every
+	// S.A.M (3.16.0): a mod card's preview dresses the slot's own lobby character, which every
 	// lobby builds for an empty slot and only hides. The slot's character is kept to put back.
 	struct SamDressedSlot {
 		bool on = false;
@@ -27502,6 +27503,68 @@ failed:
 			}
 			fadeout = false;
 			main_menu_fade_destination = FadeDestination::None;
+		}
+	}
+
+	// S.A.M: an unattended two-machine test (framework/sam_test.hpp). It takes the menu's own LAN path:
+	// host or join, stand ready, and the lobby's countdown starts the game. Once a frame from the menu.
+	void samTestLobby() {
+		static int step = 0;
+		static Uint32 since = 0;
+		const bool host = SAMTest::lobbyRole() == SAMTest::Lobby::Host;
+		if (step == 0) {
+			if (!main_menu_frame || fadeout || main_menu_fade_destination != FadeDestination::None) {
+				return;
+			}
+			step = 1;
+			since = ticks;
+			if (!SAMTest::loadMods()) {
+				return; // the run is over
+			}
+			destroyMainMenu();
+			createMainMenu(false);
+			if (host) {
+				hostLANLobby(*main_menu_frame->addButton("sam_test_host"));
+				printlog("[S.A.M test] lobby open on port %d\n", (int)::portnumber);
+			} else {
+				directConnect = true;
+				connectToServer(SAMTest::joinAddress().c_str(), nullptr, LobbyType::LobbyLAN);
+			}
+		} else if (step == 1) {
+			if (host) {
+				if (client_disconnected[1]) {
+					return;
+				}
+				createReadyStone(0, true, true); // the countdown waits for the joiner's
+				step = 2;
+			} else if (receivedclientnum) {
+				step = 2;
+				since = ticks;
+			} else if (net_packet && ticks - since > 2 * TICKS_PER_SECOND) {
+				since = ticks;
+				sendJoinRequest(); // the first may have gone out before the host was listening
+			}
+		} else if (step == 2 && !host && ticks - since > 2 * TICKS_PER_SECOND) {
+			step = 3; // two seconds for the hellos, as a person would take
+			createReadyStone(clientnum, true, true);
+		}
+		auto lobby = SAMTest::seesScreen() && main_menu_frame ? main_menu_frame->findFrame("lobby") : nullptr;
+		for (int c = 1; lobby && c < MAXPLAYERS; ++c) { // the cards as they are drawn here
+			const auto name = std::string("card") + std::to_string(c);
+			auto card = lobby->findFrame(name.c_str());
+			auto title = card ? card->findField("sam_title") : nullptr;
+			if (!title) {
+				continue;
+			}
+			std::string shown = title->getText();
+			auto note = card->findFrame("sam_note");
+			for (auto field : {card->findField("sam_row0"), note ? note->findField("sam_note0") : nullptr, note ? note->findField("sam_note1") : nullptr}) {
+				shown += std::string("|") + (field ? field->getText() : "");
+			}
+			if (samDressed[c].on && stats[c]) {
+				shown += "|race " + std::to_string((int)stats[c]->playerRace) + " class " + std::to_string(client_classes[c]);
+			}
+			SAMTest::see(name, shown);
 		}
 	}
 

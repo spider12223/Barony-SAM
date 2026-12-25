@@ -7849,6 +7849,7 @@ int main(int argc, char** argv)
 							list_RemoveNode(light->node);
 						}
 
+						if ( SAMTest::lobbyRole() != SAMTest::Lobby::None ) { MainMenu::samTestLobby(); } // S.A.M
 						MainMenu::doMainMenu(!intro);
 						UIToastNotificationManager.drawNotifications(MainMenu::isCutsceneActive(), true); // draw this before the cursor
                         framesProcResult = doFrames();

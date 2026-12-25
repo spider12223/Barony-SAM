@@ -26,6 +26,9 @@
 #include "magic.hpp"
 #include "../mod_tools.hpp"
 #include "sam_spells.hpp"   // v1.5.0: custom-spell on_hit_effect application
+#ifndef EDITOR
+#include "sam_colors.hpp"   // a burning entity's flame colour
+#endif
 #include "sam_effects.hpp"  // v1.5.0: default duration for a custom effect slot
 
 static ConsoleVariable<float> cvar_magic_fx_light_bonus("/magic_fx_light_bonus", 0.25f);
@@ -8677,7 +8680,12 @@ void actParticleAestheticOrbit(Entity* my)
 							fx->focalz = my->focalz;
 							if ( my->skill[1] == PARTICLE_EFFECT_FLAMES_BURNING )
 							{
-								fx->parent = my->parent; // S.A.M: names what burns, for its flame colour (sam_set_entity_color)
+#ifndef EDITOR
+								// S.A.M: name what burns only while a mod colours it (sam_set_entity_color): with a
+								// parent, an ember would also pulse with a highlighted one, which vanilla's do not.
+								Uint32 samColor = 0;
+								if ( SAMColors::get(my->parent, samColor) ) { fx->parent = my->parent; }
+#endif
 								fx->scalex = 0.5;
 								fx->scaley = fx->scalex;
 								fx->scalez = fx->scalex;
