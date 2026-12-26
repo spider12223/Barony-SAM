@@ -998,6 +998,7 @@ public:
 			Sint32 playerPER;
 			Sint32 playerCHR;
 			int spellCost = 0;
+			Uint32 samRevision = 0; // S.A.M: SAMItemData::revision() when the box was filled
 
 			int opacitySetpoint = 100;
 			real_t opacityAnimate = 1.0;

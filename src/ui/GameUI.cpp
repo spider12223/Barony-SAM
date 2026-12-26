@@ -7,6 +7,8 @@
 #include "sam_races.hpp"   // S.A.M custom race: its own name on the character sheet
 #include "sam_logger.hpp"
 #include "sam_mp_input.hpp" // S.A.M: a mod's own entry in the item menu
+#include "sam_item_data.hpp" // S.A.M: one item a mod customised
+#include "sam_pick.hpp" // S.A.M: sam_pick_item greys what does not fit
 #include "sam_hud.hpp"    // S.A.M: a mod picture riding on a follower's ally bar
 #include "MainMenu.hpp"
 #include "Frame.hpp"
@@ -23085,6 +23087,8 @@ void updateSlotFrameFromItem(Frame* slotFrame, void* itemPtr, bool forceUnusable
 		if ( auto iconLabelImg = spriteImageFrame->getImages()[SLOTFRAME_ITEMSPRITE_LABEL_IMG]/*spriteImageFrame->findImage("icon label img")*/ )
 		{
 			iconLabelImg->path = ItemTooltips.getIconLabel(*item);
+			const auto* samCustom = SAMItemData::custom(item); // S.A.M: a badge from sam_customize_item
+			if ( samCustom && !samCustom->badge.empty() ) { iconLabelImg->path = samCustom->badge; }
 			iconLabelImg->disabled = true;
 			const int size = 16;
 			const int padx = spriteImageFrame->getSize().w / 2 - size / 2;
@@ -23384,7 +23388,7 @@ void updateSlotFrameFromItem(Frame* slotFrame, void* itemPtr, bool forceUnusable
 
 	if ( auto unusableFrame = frames[SLOTFRAME_UNUSABLE_ITEM_FRAME]/*slotFrame->findFrame("unusable item frame")*/ )
 	{
-		bool greyedOut = forceUnusable || hiddenItemInGUI;
+		bool greyedOut = forceUnusable || hiddenItemInGUI || !SAMPick::fits(player, item); // S.A.M: not what a mod asks for
 		unusableFrame->setDisabled(true);
 
 		if ( (slotFrame->getUserData() && *slotType == GAMEUI_FRAMEDATA_WORLDTOOLTIP_ITEM) )
@@ -28936,6 +28940,27 @@ void Player::Inventory_t::updateItemContextMenu()
 	{
 		optionFrames.push_back(std::make_pair(glyph5, option5));
 	}
+	// S.A.M: five rows are enough for the game, not always for the game and mods. Made when first needed.
+	for ( size_t row = 6; glyph5 && option5 && ( row <= options.size() || interactFrame->findField(("interact option " + std::to_string(row)).c_str()) ); ++row )
+	{
+		const std::string glyphName = "glyph " + std::to_string(row);
+		const std::string optionName = "interact option " + std::to_string(row);
+		auto option = interactFrame->findField(optionName.c_str());
+		if ( !option )
+		{
+			SDL_Rect pos = glyph5->pos;
+			pos.y += (int)(row - 5) * (glyph5->pos.y - glyph4->pos.y);
+			interactFrame->addImage(pos, 0xFFFFFFFF, "", glyphName.c_str());
+			pos = option5->getSize();
+			pos.y += (int)(row - 5) * (option5->getSize().y - option4->getSize().y);
+			option = interactFrame->addField(optionName.c_str(), 32);
+			option->setSize(pos);
+			option->setFont(option5->getFont());
+			option->setHJustify(Field::justify_t::LEFT);
+			option->setVJustify(Field::justify_t::CENTER);
+		}
+		optionFrames.push_back(std::make_pair(interactFrame->findImage(glyphName.c_str()), option));
+	}
 
 	size_t index = 0;
 	unsigned int maxWidth = 0;
@@ -29322,9 +29347,9 @@ void Player::Inventory_t::activateItemContextMenuOption(Item* item, ItemContextM
 	{
 		return;
 	}
-	if ( prompt == PROMPT_SAM_ACTION ) // S.A.M: the mod decides what it does, on the host
+	if ( prompt >= PROMPT_SAM_ACTION && prompt <= PROMPT_SAM_ACTION_4 ) // S.A.M: the mod decides what it does, on the host
 	{
-		SAMMpInput::activateItemAction(player, item);
+		SAMMpInput::activateItemAction(player, item, prompt - PROMPT_SAM_ACTION);
 		return;
 	}
 	if ( prompt == PROMPT_CLEAR_HOTBAR_SLOT )
@@ -30198,6 +30223,7 @@ void Player::Inventory_t::ItemTooltipDisplay_t::updateItem(const int player, Ite
 		if ( stats[player] )
 		{
 			playernum = player;
+			samRevision = SAMItemData::revision(); // S.A.M
 			playerLVL = stats[player]->LVL;
 			playerEXP = stats[player]->EXP;
 			playerSTR = statGetSTR(stats[player], players[player]->entity);
@@ -30255,6 +30281,7 @@ bool Player::Inventory_t::ItemTooltipDisplay_t::isItemSameAsCurrent(const int pl
 			&& playerINT == statGetINT(stats[player], players[player]->entity)
 			&& playerPER == statGetPER(stats[player], players[player]->entity)
 			&& playerCHR == statGetCHR(stats[player], players[player]->entity)
+			&& samRevision == SAMItemData::revision() // S.A.M: a mod customised it while the box was up
 		)
 		{
 			return true;

@@ -15,6 +15,7 @@
 #include "sound.hpp"
 #ifndef EDITOR
 #include "../../player.hpp"
+#include "sam_test.hpp"   // S.A.M: a fast test run
 #endif
 
 #ifdef USE_FMOD
@@ -400,6 +401,9 @@ void sound_update(int player, int index, int numplayers)
 	if (player == numplayers - 1) {
 #ifndef EDITOR
 		VoiceChat.update();
+#endif
+#ifndef EDITOR
+		if ( !SAMTest::filming() )   // S.A.M: a film's sound goes by its frames, not by the ticks, which a mod can slow down
 #endif
 		fmod_system->update();
 	}
@@ -1758,7 +1762,8 @@ void physfsReloadMusic(bool &introMusicChanged, bool reloadAll) //TODO: This sho
 					default:
 #ifdef USE_FMOD
 #ifndef EDITOR
-						if ( index >= 21 && index < 21 + NUMENSEMBLEMUSIC * 5 )
+						// S.A.M: a fast test run skips the bards' music, 3 seconds and 1 GB of every start
+						if ( index >= 21 && index < 21 + NUMENSEMBLEMUSIC * 5 && !SAMTest::fast() )
 						{
 #ifdef NINTENDO
 							if ( !ensembleSounds.firstTimeSetup )

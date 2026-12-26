@@ -27,6 +27,7 @@
 #include "sam_colors.hpp" // a mod's colour on an entity (sam_set_entity_color)
 #include "sam_tuning.hpp" // a mod's size for a creature (sam_set_body_scale)
 #include "sam_party.hpp" // party members keep their own colours
+#include "sam_test.hpp" // a filmed test run
 #endif
 #include "init.hpp"
 #include "ui/Image.hpp"
@@ -2712,6 +2713,9 @@ void GO_SwapBuffers(SDL_Window* screen)
         main_framebuffer.draw(vidgamma);
     }
 	
+#ifndef EDITOR
+    SAMTest::filmFrame();   // S.A.M: a filmed test run
+#endif
     SDL_GL_SwapWindow(screen);
     
 #ifndef EDITOR

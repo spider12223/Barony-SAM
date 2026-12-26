@@ -57,6 +57,7 @@ static bool samRaceHeadOnMonster(const Entity*) { return false; }
 #include "sam_music.hpp"
 #include "sam_logger.hpp" // SAM_WARN for the player-bind fallback notice
 #include "sam_js_runtime.hpp"
+#include "sam_travel.hpp"    // S.A.M: floor messages name the map a script chose
 #include "lobbies.hpp"
 #include "ui/MainMenu.hpp"
 #include "ui/LoadingScreen.hpp"
@@ -2669,7 +2670,8 @@ static void changeLevel() {
 	movie = false;
 
 	// setup level change
-	const int newlevel = static_cast<Sint8>(net_packet->data[13]);
+	// S.A.M: was read as signed, so a mod's floor past 127 arrived as a negative one. Every other reader takes it unsigned.
+	const int newlevel = static_cast<Uint8>(net_packet->data[13]);
 	printlog("Received order to change level to %d (from %d).\n", newlevel, currentlevel);
 	currentlevel = newlevel;
 
@@ -2701,9 +2703,13 @@ static void changeLevel() {
 	}
 
 	list_FreeAll(&removedEntities);
+	// S.A.M: this order can come after the first news of the floor it names (a lost packet is sent again later). What is
+	// numbered from the new floor on is not left behind here: ignoring it hid followers and script-made things all floor.
+	const Uint32 samNewFloor = SamEvent::anyScripts() ? SDLNet_Read32(&net_packet->data[9]) : 0;
 	for ( auto node = map.entities->first; node != nullptr; node = node->next )
 	{
 		auto entity = (Entity*)node->element;
+		if ( samNewFloor && entity->getUID() >= samNewFloor ) { continue; }
 		auto entity2 = newEntity(entity->sprite, 1, &removedEntities, nullptr);
 		entity2->setUID(entity->getUID());
 	}
@@ -2711,6 +2717,7 @@ static void changeLevel() {
 	{
 		list_FreeAll(&stats[i]->FOLLOWERS);
 	}
+	SAMParty::followersNewFloor(samNewFloor);   // S.A.M: who follows me there may have been said already
 
 	// load next level
 	darkmap = false;
@@ -2718,6 +2725,7 @@ static void changeLevel() {
 	mapseed = SDLNet_Read32(&net_packet->data[5]);
 	numplayers = 0;
 	entity_uids = (Uint32)SDLNet_Read32(&net_packet->data[9]);
+	SAMTravel::noteFloor(entity_uids);   // S.A.M
 	printlog("Received map seed: %d. Entity UID start: %d\n", mapseed, entity_uids);
 
 	for ( int i = 0; i < MAXPLAYERS; ++i )
@@ -2970,7 +2978,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 	// had no way to tell the other side anything at all.
 	// Payload: [4]=sender player, [5]=tag length, then tag, then opaque bytes.
 	// Every field is bounded against net_packet->len: this is unvalidated data off the wire.
-	{'SAMP', [](){
+	{'SAMP', [](){   // from 3.17.0 and older; newer ones send it through SAMC
 		if ( net_packet->len < 6 ) { return; }
 		const int from = std::min(net_packet->data[4], (Uint8)(MAXPLAYERS - 1));
 		const size_t tagLen = (size_t)net_packet->data[5];
@@ -5974,6 +5982,11 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 
 	// level change
 	{'LVLC', [](){
+		// S.A.M: with scripts, 0 = the floor this machine loaded last, -1 = an older one, 1 = a trip it missed, 2 = as in vanilla
+		const bool samSame = currentlevel == net_packet->data[13] && secretlevel == net_packet->data[4];
+		const int samNews = SAMTravel::floorNews(SDLNet_Read32(&net_packet->data[9]), samSame);
+		if ( samNews == 1 ) { changeLevel(); return; }
+		if ( samNews != 2 ) { return; }
 		if ( currentlevel == net_packet->data[13] && secretlevel == net_packet->data[4] )
 		{
 			// the server's just doing a routine check
@@ -5988,6 +6001,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 
 	// level reminder
 	{'LVLR', [](){
+		if ( SAMTravel::floorNews(SDLNet_Read32(&net_packet->data[9]), false) < 1 ) { return; }   // S.A.M: there already, by the reminder
 		changeLevel();
 	}},
 
@@ -5999,6 +6013,8 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 		node->element = uidnum;
 		node->deconstructor = &defaultDeconstructor;
 		node->size = sizeof(Uint32);
+		SAMParty::followsMe(*uidnum);   // S.A.M
+		SAMParty::followerNews(*uidnum);   // S.A.M: kept for a creature that is not here yet
 
 		Entity* monster = uidToEntity(*uidnum);
 		if ( monster )
@@ -6066,6 +6082,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 	// remove a monster from followers list
 	{'LDEL', [](){
 		Uint32 uidnum = (Uint32)SDLNet_Read32(&net_packet->data[4]);
+		SAMParty::followerLeft(uidnum);   // S.A.M
 		if ( stats[clientnum] )
 		{
 			for ( node_t* allyNode = stats[clientnum]->FOLLOWERS.first; allyNode != nullptr; allyNode = allyNode->next )
@@ -6091,6 +6108,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 	// update client's follower data on level up or initial follow.
 	{'NPCI', [](){
 		Uint32 uidnum = (Uint32)SDLNet_Read32(&net_packet->data[4]);
+		SAMParty::followerNews(uidnum);   // S.A.M
 		Entity* monster = uidToEntity(uidnum);
 		if ( monster )
 		{
@@ -6111,6 +6129,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 	// update client's follower hp/maxhp data at intervals
 	{'NPCU', [](){
 		Uint32 uidnum = (Uint32)SDLNet_Read32(&net_packet->data[4]);
+		SAMParty::followerNews(uidnum);   // S.A.M
 		Entity* monster = uidToEntity(uidnum);
 		if ( monster )
 		{
@@ -8458,7 +8477,7 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 	// had no way to tell the other side anything at all.
 	// Payload: [4]=sender player, [5]=tag length, then tag, then opaque bytes.
 	// Every field is bounded against net_packet->len: this is unvalidated data off the wire.
-	{'SAMP', [](){
+	{'SAMP', [](){   // from 3.17.0 and older; newer ones send it through SAMQ
 		if ( net_packet->len < 6 ) { return; }
 		const int from = std::min(net_packet->data[4], (Uint8)(MAXPLAYERS - 1));
 		// S.A.M: only a connected client sends this. Slot 0 is the host itself and an empty slot has

@@ -124,6 +124,9 @@ list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_hud.cpp" # script-driven HUD layer — game only (needs the UI root Frame)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_images.cpp" # mod-supplied pictures — game only (needs Image + the UI root Frame)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_ui.cpp" # interactive mod panels - game only (needs Frame/Button)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_windows.cpp" # the game's own windows by name - game only
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_pick.cpp" # picking an item for a mod, dropping one on its button - game only
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_item_box.cpp" # the box of an item a mod customised - game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_catalog.cpp" # read the game content registries - game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_rooms.cpp" # prefab room injection into vanilla levelsets
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_world.cpp" # world queries, terrain and mechanisms
@@ -165,6 +168,7 @@ list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_travel.cpp" # travel, exits a script makes, player.on_before_exit -- game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_ui_theme.cpp" # a mod's pictures and colours for the game's own interface -- game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_colors.cpp" # a mod's colour on an entity -- game only (draw-site hooks and net code)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_shots.cpp" # shots that bounce, chase and pierce; a glow on an entity -- game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_tuning.cpp" # attack speed, worn weight, body size -- game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_backup.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_test.cpp" # -samtest: run a mod's own tests unattended -- game only (needs Mods::loadMods and mainloop)

@@ -16,6 +16,7 @@
 
 #ifndef EDITOR
 #include "../../ui/MainMenu.hpp"
+#include "sam_test.hpp"   // S.A.M: a filmed test run
 #endif
 
 #ifdef USE_FMOD
@@ -65,6 +66,17 @@ bool initSoundEngine()
 		FMOD_INITFLAGS flags = FMOD_INIT_NORMAL | FMOD_INIT_3D_RIGHTHANDED | FMOD_INIT_VOL0_BECOMES_VIRTUAL | FMOD_INIT_STREAM_FROM_UPDATE | FMOD_INIT_THREAD_UNSAFE;
 #ifndef NDEBUG
 		flags |= FMOD_INIT_PROFILE_ENABLE | FMOD_INIT_PROFILE_METER_ALL;
+#endif
+#ifndef EDITOR
+		// S.A.M: a test run that is filmed writes its sound to a file, one 50th of a second for each game tick.
+		static const std::string film = SAMTest::film().empty() ? "" : SAMTest::film() + ".wav";
+		if ( !film.empty() )
+		{
+			fmod_system->setOutput(FMOD_OUTPUTTYPE_WAVWRITER_NRT);
+			fmod_system->setSoftwareFormat(48000, FMOD_SPEAKERMODE_STEREO, 0);
+			fmod_system->setDSPBufferSize(48000 / TICKS_PER_SECOND, 4);
+			fmod_extraDriverData = (void*)film.c_str();
+		}
 #endif
 		fmod_result = fmod_system->init(fmod_maxchannels, flags, fmod_extraDriverData);
 		if (FMODErrorCheck())

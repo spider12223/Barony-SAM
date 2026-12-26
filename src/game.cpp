@@ -59,6 +59,8 @@
 #include "sam_js_runtime.hpp"
 #include "sam_test.hpp"  // S.A.M: -samtest, the unattended test run
 #include "sam_speed.hpp" // S.A.M: the simulation speed multiplier (the accumulator and the catch-up cap)
+#include "sam_shots.hpp" // S.A.M: lights and sparks on script-made things
+#include "sam_travel.hpp"    // S.A.M: floor messages name the map a script chose
 #include "lobbies.hpp"
 #include "interface/ui.hpp"
 #include "ui/GameUI.hpp"
@@ -314,6 +316,14 @@ void TimerExperiments::integrate(TimerExperiments::State& state,
 	std::chrono::time_point<Clock, std::chrono::duration<double>>,
 	std::chrono::duration<double> dt)
 {
+	// S.A.M: the camera and every body get one push per game tick, carried out here in real time.
+	// In slow motion (sam_set_game_speed) a tick lasts longer, so the push must be gentler to match:
+	// at 0.1x a full one overshot five times over and the view shook itself apart. Not above 1x:
+	// several ticks share a frame there, and one push scaled up for all of them would overshoot too.
+	if ( SAMSpeed::drivesClock() && SAMSpeed::multiplier() < 1.0 )
+	{
+		dt *= SAMSpeed::multiplier();
+	}
 	//state.velocity += state.acceleration * dt / std::chrono::seconds{ 1 };
 	state.position += state.velocity * dt / std::chrono::seconds{ 1 };
 };
@@ -2824,10 +2834,14 @@ void gameLogic(void)
 							SDLNet_Write32(mapseed, &net_packet->data[5]);
 							SDLNet_Write32(lastEntityUIDs, &net_packet->data[9]);
 							net_packet->data[13] = currentlevel;
-							net_packet->data[14] = 0;
+							// S.A.M: with the map's name, when a script chose it ("" without one: the bytes of vanilla).
+							// Without it, a client that lost the LVLC above loaded the floor's ordinary map.
+							const size_t samLen = std::min<size_t>(SAMTravel::currentMap().length(), 127);
+							memcpy(&net_packet->data[14], SAMTravel::currentMap().c_str(), samLen);
+							net_packet->data[14 + samLen] = 0;
 							net_packet->address.host = net_clients[c - 1].host;
 							net_packet->address.port = net_clients[c - 1].port;
-							net_packet->len = 15;
+							net_packet->len = 15 + samLen;
 							net_packet->len = SAMMpInput::appendReviveVerdict(net_packet->data, net_packet->len);   // S.A.M: see the level change
 							sendPacketSafe(net_sock, -1, net_packet, c - 1);
 						}
@@ -4224,7 +4238,9 @@ bool handleEvents(void)
 	// simulation, so scaling it here runs the whole world at Nx while everything on a wall
 	// clock (rendering, UI) carries on. Gated: with no speed set the vanilla expression runs,
 	// and while paused too, because the menus still count ticks and must run at 1x.
-	time_diff += SAMSpeed::drivesClock() ? timesync * SAMSpeed::multiplier() : timesync;
+	// -samtestfast makes one frame a fixed 1/60 s of game time; otherwise frameMs is timesync.
+	const real_t gamesync = SAMTest::frameMs(timesync);
+	time_diff += SAMSpeed::drivesClock() ? gamesync * SAMSpeed::multiplier() : gamesync;
 	constexpr real_t frame = (real_t)1000 / (real_t)TICKS_PER_SECOND;
 	while (time_diff >= frame) {
 		time_diff -= frame;
@@ -5456,6 +5472,7 @@ bool handleEvents(void)
 			// script loaded or outside multiplayer.
 			SAMParty::tick(); // S.A.M: a party that carried the run on and is gone, without a death to say so
 			SAMAllyItems::tick(); // S.A.M: item moves between a player and an ally wait for this tick
+			SAMShots::tick(); // S.A.M: the lights and sparks a script put on things (no-op with none)
 			SAMNet::tick();
 		}
 		else
@@ -8494,7 +8511,7 @@ int main(int argc, char** argv)
 			}
 
 			// frame rate limiter
-			while ( frameRateLimit(fpsLimit, true, true) )
+			while ( frameRateLimit(SAMTest::fpsCap(fpsLimit), true, true) )
 			{
 				if ( !intro )
 				{

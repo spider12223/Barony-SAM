@@ -9,7 +9,8 @@ makes to the engine, on top of the original Barony git history.
 |---|---|
 | `upstream-base` | upstream Barony commit `962a5ce3`, the point S.A.M forked from (4 commits after `v5.0.2`) |
 | `sam-framework` | `upstream-base` plus every S.A.M engine change |
-| `sam-v3.17.0` | the tip of `sam-framework`, matching S.A.M Framework v3.17.0 (commit `28d3474`) |
+| `sam-v3.18.0` | the tip of `sam-framework`, matching S.A.M Framework v3.18.0 (commit `d8c4fec`) |
+| `sam-v3.17.0` | the engine as of S.A.M Framework v3.17.0 (commit `28d3474`) |
 | `sam-v3.16.0` | the engine as of S.A.M Framework v3.16.0 (commit `ec21b8b`) |
 | `sam-v3.15.0` | the engine as of S.A.M Framework v3.15.0 (commit `739f540`) |
 | `sam-v3.14.1` | the engine as of S.A.M Framework v3.14.1 (commit `8e64e7f`) |
@@ -37,8 +38,9 @@ and ally-items branch (pull request #1, merged with its commits) and one more,
 `S.A.M Framework v3.14.1: engine changes from v3.14.0 to v3.14.1`, v3.15.0 is one more,
 `S.A.M Framework v3.15.0: engine changes from v3.14.1 to v3.15.0`, v3.16.0 is RumpleIVSkin's companion
 tools branch (pull request #2, merged with its commits) and one more,
-`S.A.M Framework v3.16.0: engine changes from v3.15.0 to v3.16.0`, and v3.17.0 is one more,
-`S.A.M Framework v3.17.0: engine changes from v3.16.0 to v3.17.0`. Build a `sam-vX.Y.Z` tag against the
+`S.A.M Framework v3.16.0: engine changes from v3.15.0 to v3.16.0`, v3.17.0 is one more,
+`S.A.M Framework v3.17.0: engine changes from v3.16.0 to v3.17.0`, and v3.18.0 is one more,
+`S.A.M Framework v3.18.0: engine changes from v3.17.0 to v3.18.0`. Build a `sam-vX.Y.Z` tag against the
 SAM-Framework tag `vX.Y.Z` with the same number.
 
 ## Finding the hooks
@@ -76,7 +78,7 @@ The build expects the framework as a sibling folder named `SAM-Framework`:
 ```
 workspace/
   Barony/          this repo
-  SAM-Framework/   https://github.com/spider12223/SAM-Framework  (tag v3.17.0)
+  SAM-Framework/   https://github.com/spider12223/SAM-Framework  (tag v3.18.0)
 ```
 
 `CMakeLists.txt` and `src/CMakeLists.txt` add `../SAM-Framework/framework` to the include path and
@@ -271,3 +273,39 @@ The data is kept outside the item, under an `appearance` number no other item ha
 | `scores.cpp`, `menu.cpp` | `SAMSaves::resolve`, `addItemData`, `giveBack` | a save keeps its meaning when the mod set changes. The item and race code that was here moved to the framework |
 | `ui/MainMenu.cpp` | `samBadgeText`, `samShowLoadProblems`, `SAMSaves::missingMods` | the menu says what went wrong, and asks before a save that needs a missing mod |
 | `entity.cpp`, `items.cpp`, `item_tool.cpp`, `magic/castSpell.cpp` | `SamEvent` | an event keeps its own answer when a script fires another one inside it |
+
+## Items in the game's own windows (3.18.0)
+
+| file | call | what it is for |
+|---|---|---|
+| `interface/playerinventory.cpp` | `SAMPick::dropped`, `SAMPick::click` | an item dropped on a mod's button (`ui.on_item_drop`), and the click that answers `sam_pick_item` |
+| `ui/GameUI.cpp` | `SAMPick::fits` (in `updateSlotFrameFromItem`) | what a mod did not ask for is greyed out |
+| `interface/playerinventory.cpp` | `SAMItemBox::width`, `rows`, `dress` | the box of an item changed with `sam_customize_item` |
+| `interface/playerinventory.cpp`, `ui/GameUI.cpp`, `player.hpp` | `SAMItemData::custom`, `revision` | its picture and badge, and a box that is open while it changes |
+| `interface/interface.hpp`, `interface/playerinventory.cpp`, `ui/GameUI.cpp` | `PROMPT_SAM_ACTION` to `PROMPT_SAM_ACTION_4` | up to four entries from mods in an item's menu, with more rows made when they are needed |
+
+## Shots, light and slow motion (3.18.0)
+
+| file | call | what it is for |
+|---|---|---|
+| `game.cpp` | `SAMShots::tick` | the lights and sparks of `sam_set_glow` |
+| `game.cpp` | `SAMSpeed::multiplier` (in `TimerExperiments::integrate`) | below 1x the camera and bodies are pushed more gently, or the view shakes |
+| `actmonster.cpp` | `SAMMonsters::shoved` (in `monsterHandleKnockbackVelocity`) | `sam_apply_force` can pull a creature faster than it walks |
+
+## Floor changes that arrive late (3.18.0)
+
+| file | call | what it is for |
+|---|---|---|
+| `net.cpp` | `SAMTravel::floorNews` (in `LVLC` and `LVLR`), `noteFloor` | a client tells a floor it already has from a trip it missed |
+| `net.cpp` | `samNewFloor` (in `changeLevel`) | with scripts running, what belongs to the new floor is not put on the ignore list |
+| `net.cpp` | `static_cast<Uint8>` (in `changeLevel`) | a floor past 127 is not read as a negative one |
+| `net.cpp` | `SAMParty::followsMe` (in `LEAD`) | a client knows a follower that a script made for it |
+| `net.cpp` | `SAMParty::followerNews` (in `LEAD`, `NPCI` and `NPCU`), `followerLeft` (in `LDEL`), `followersNewFloor` (in `changeLevel`) | with scripts running, what the host said of a follower is kept, and handled again once the creature is there or the new floor has loaded |
+| `actmonster.cpp` | `SamEvent::anyScripts` (in `summonMonsterClient`) | with scripts running, a late `SUMM` does not make a second creature of one that is there already or gone |
+| `game.cpp` | `SAMTravel::currentMap` (in the `LVLC` reminder) | the reminder names the map, when a script chose one |
+
+## Test runs (3.18.0)
+
+`SAMTest::fast`, `film`, `filming`, `filmFrame`, `frameMs` and `fpsCap` (in `game.cpp`, `init.cpp`, `opengl.cpp`,
+`actmonster.cpp`, `engine/audio/init_audio.cpp` and `engine/audio/sound.cpp`) act only when the game is started with a
+`-samtest` option: a run without a window, faster than real time, or one that is written to a film.

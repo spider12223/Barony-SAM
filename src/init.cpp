@@ -43,6 +43,9 @@
 #endif
 #include "items.hpp"
 #include "sam_logger.hpp" // S.A.M Framework logger
+#ifndef EDITOR
+#include "sam_test.hpp"   // S.A.M: a fast test run has no window
+#endif
 #include "cppfuncs.hpp"
 #include "ui/Text.hpp"
 #include "ui/Font.hpp"
@@ -1622,6 +1625,8 @@ bool initVideo()
         
 #ifndef EDITOR
         flags |= SDL_WINDOW_ALLOW_HIGHDPI;
+        if ( SAMTest::fast() ) { flags |= SDL_WINDOW_HIDDEN; }   // S.A.M: never on anybody's screen
+        if ( !SAMTest::film().empty() ) { flags |= SDL_WINDOW_BORDERLESS; }   // S.A.M: Windows cuts a window with a border to the desktop's size
 #endif
         
         flags |= SDL_WINDOW_RESIZABLE;

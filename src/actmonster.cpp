@@ -39,6 +39,7 @@
 #include "sam_js_runtime.hpp"
 #include "sam_rules.hpp"       // S.A.M stat modifiers: a monster's SPEED
 #include "sam_loot.hpp"        // S.A.M: the "monster" roll context around a species init, and world.on_monster_inventory
+#include "sam_test.hpp"
 
 float limbs[NUMMONSTERS][30][3];
 
@@ -1310,6 +1311,15 @@ void MonsterAllyFormation_t::updateFormation(Uint32 leaderUid, Uint32 monsterUpd
 
 void summonMonsterClient(Monster creature, long x, long y, Uint32 uid)
 {
+	// S.A.M: this message can come after the creature itself, or after it is gone: a second, frozen one stood there then
+	if ( SamEvent::anyScripts() )
+	{
+		if ( uidToEntity(uid) ) { return; }
+		for ( node_t* node = removedEntities.first; node != nullptr; node = node->next )
+		{
+			if ( ((Entity*)node->element)->getUID() == uid ) { return; }
+		}
+	}
 	if ( Entity* entity = summonMonster(creature, x, y) )
 	{
 		entity->flags[INVISIBLE] = false;
@@ -1394,6 +1404,7 @@ Entity* summonMonsterNoSmoke(Monster creature, long x, long y, bool forceLocatio
 			entity->parent = 0;
 		}
 		myStats->type = creature;
+		if ( SAMTest::fast() ) { myStats->MISC_FLAGS[STAT_FLAG_DISABLE_MINIBOSS] = 1; }   // S.A.M: test runs only, one rat in 50 is Algernon with six friends
 	}
 	else
 	{
@@ -14581,6 +14592,7 @@ void Entity::monsterHandleKnockbackVelocity(real_t monsterFacingTangent, real_t 
 	real_t maxVelY = sin(monsterFacingTangent) * .045 * (std::max(0, monsterGetDexterityForMovement()) + 10) * weightratio;
 	bool mobile = ((monsterState == MONSTER_STATE_WAIT) || isMobile()); // if immobile, the intended max speed is 0 (stopped).
 	
+	const real_t samVelX = this->vel_x, samVelY = this->vel_y; // S.A.M: see below
 	if ( maxVelX > 0 )
 	{
 		this->vel_x = std::min(this->vel_x + (this->monsterKnockbackVelocity * maxVelX), mobile ? maxVelX : 0.0);
@@ -14596,6 +14608,11 @@ void Entity::monsterHandleKnockbackVelocity(real_t monsterFacingTangent, real_t 
 	else
 	{
 		this->vel_y = std::max(this->vel_y + (this->monsterKnockbackVelocity * maxVelY), mobile ? maxVelY : 0.0);
+	}
+	if ( SAMMonsters::shoved(getUID()) ) // S.A.M: a script's pull may be faster than the creature walks that way
+	{
+		if ( samVelX * maxVelX > 0 && fabs(samVelX) > fabs(this->vel_x) ) { this->vel_x = samVelX; }
+		if ( samVelY * maxVelY > 0 && fabs(samVelY) > fabs(this->vel_y) ) { this->vel_y = samVelY; }
 	}
 	if ( getStats() && getStats()->getEffectActive(EFF_MAGIC_GREASE) )
 	{

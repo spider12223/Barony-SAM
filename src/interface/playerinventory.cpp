@@ -15,6 +15,8 @@
 #include "../stat.hpp"
 #include "../items.hpp"
 #include "sam_item_data.hpp" // S.A.M: one item a mod customised
+#include "sam_item_box.hpp" // S.A.M: the box such an item gets
+#include "sam_pick.hpp" // S.A.M: sam_pick_item, ui.on_item_drop
 #include "sam_mp_input.hpp" // S.A.M: a mod's own entry in the item menu
 #include "sam_items.hpp" // S.A.M custom item registry — getIconPath for custom inventory icons
 #include "../shops.hpp"
@@ -2299,6 +2301,8 @@ static int samVariationIndex(const Item& item)
 
 std::string getItemSpritePath(const int player, Item& item)
 {
+	const auto* samCustom = SAMItemData::custom(&item); // S.A.M: a picture from sam_customize_item
+	if ( samCustom && !samCustom->icon.empty() ) { return samCustom->icon; }
 	// S.A.M custom items (type >= SAM_ITEM_ID_BASE) serve their inventory icon
 	// straight from the mod's registered PNG, independent of the vanilla images[]/
 	// appearance indexing (which a reserved custom slot doesn't populate reliably).
@@ -3391,6 +3395,19 @@ void releaseItem(const int player)
 	{
 		Input::inputs[player].consumeBinaryToggle("MenuConfirm");
 		Input::inputs[player].consumeBinaryToggle(getContextMenuOptionBindingName(player, PROMPT_GRAB).c_str());
+		if ( SAMPick::dropped(player, selectedItem) ) // S.A.M: onto a mod's button. The item stays where it was
+		{
+			if ( selectedItemFromHotbar >= 0 && selectedItemFromHotbar < NUM_HOTBAR_SLOTS )
+			{
+				hotbar[selectedItemFromHotbar].item = selectedItem->uid;
+			}
+			selectedItemFromHotbar = -1;
+			selectedItemFromChest = 0;
+			selectedItem = nullptr;
+			toggleclick = false;
+			Input::inputs[player].consumeBinaryToggle("MenuLeftClick");
+			return;
+		}
 		if ( players[player]->inventoryUI.isItemFromChest(selectedItem) )
 		{
 			releaseChestItem(player);
@@ -5186,13 +5203,14 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
             headerMax->disabled = false;
         }
         
+        minWidth = std::max(minWidth, SAMItemBox::width(item)); // S.A.M: rows from sam_customize_item
         if ( minWidth > 0 )
         {
             textx = std::max(minWidth, textx);
         }
         if ( itemTooltip.maxWidths[maxWidthKey] > 0 )
         {
-            textx = std::min(itemTooltip.maxWidths[maxWidthKey], textx);
+            textx = std::min(std::max(itemTooltip.maxWidths[maxWidthKey], SAMItemBox::width(item)), textx); // S.A.M: or its rows
         }
         
         if ( ItemTooltips.itemDebug && (svFlags & SV_FLAG_CHEATS) )
@@ -6415,6 +6433,7 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
             txtAttributes->setSize(SDL_Rect{ padx * 2, currentHeight + pady, attributesWidth - padx * 2, frameAttrPos.h - pady });
         }
         
+        frameAttrPos.h += SAMItemBox::rows(frameAttr, item, frameAttrPos.h, frameAttrPos.w, itemTooltip); // S.A.M: sam_customize_item
         frameAttr->setSize(frameAttrPos);
         tooltipDisplayedSettings.tooltipAttributeHeight = frameAttrPos.h;
         totalHeight += frameAttrPos.h;
@@ -6823,6 +6842,7 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
             
             framePrompt->setSize(framePromptPos);
         }
+        SAMItemBox::dress(frameMain, frameValues, item); // S.A.M: the border, the title and the label
         
         tooltipDisplayedSettings.tooltipHeight = totalHeight;
     }
@@ -10440,6 +10460,12 @@ void Player::Inventory_t::updateInventory()
 					break;
 				}
 
+				// S.A.M: sam_pick_item, this press is the answer to a mod and nothing else
+				if ( inventoryControlActive && !selectedItem && SAMPick::click(player, item) )
+				{
+					break;
+				}
+
 				bool tooltipPromptWasDisabled = tooltipPromptFrame->isDisabled();
 				if ( useItemDropdownOnGamepad == GamepadDropdownTypes::GAMEPAD_DROPDOWN_FULL && !inputs.getVirtualMouse(player)->draw_cursor )
 				{
@@ -11367,6 +11393,9 @@ std::string getContextMenuOptionBindingName(const int player, const ItemContextM
 		case PROMPT_INSPECT:
 		case PROMPT_DROPDOWN:
 		case PROMPT_SAM_ACTION:
+		case PROMPT_SAM_ACTION_2:
+		case PROMPT_SAM_ACTION_3:
+		case PROMPT_SAM_ACTION_4:
 			return "MenuConfirm";
 		case PROMPT_DROP:
 			if ( players[player]->inventoryUI.useItemDropdownOnGamepad == Player::Inventory_t::GAMEPAD_DROPDOWN_COMPACT )
@@ -11436,7 +11465,16 @@ const char* getContextMenuLangEntry(const int player, const ItemContextMenuPromp
 		case PROMPT_SCEPTER_CHARGE:
 			return Language::get(6834);
 		case PROMPT_SAM_ACTION:
-			return SAMMpInput::itemActionLabel(player, item.type);
+		case PROMPT_SAM_ACTION_2:
+		case PROMPT_SAM_ACTION_3:
+		case PROMPT_SAM_ACTION_4:
+		{
+			static std::string label; // every caller copies it at once
+			const auto labels = SAMMpInput::itemActions(player, &item);
+			const size_t which = prompt - PROMPT_SAM_ACTION;
+			label = which < labels.size() ? labels[which] : "";
+			return label.c_str();
+		}
 		default:
 			return "Invalid";
 	}
@@ -11498,12 +11536,15 @@ std::vector<ItemContextMenuPrompts> getContextTooltipOptionsForItem(const int pl
 		{
 			options.erase(findAppraise);
 		}
-		// S.A.M: with no menu every entry needs a button of its own, and this one shares Confirm
-		auto samAction = std::find(options.begin(), options.end(), ItemContextMenuPrompts::PROMPT_SAM_ACTION);
-		if ( samAction != options.end() && std::count_if(options.begin(), options.end(),
-			[player](ItemContextMenuPrompts p) { return getContextMenuOptionBindingName(player, p) == "MenuConfirm"; }) > 1 )
+		// S.A.M: with no menu every entry needs a button of its own, and these share Confirm
+		for ( int sam = PROMPT_SAM_ACTION_4; sam >= PROMPT_SAM_ACTION; --sam )
 		{
-			options.erase(samAction);
+			auto samAction = std::find(options.begin(), options.end(), (ItemContextMenuPrompts)sam);
+			if ( samAction != options.end() && std::count_if(options.begin(), options.end(),
+				[player](ItemContextMenuPrompts p) { return getContextMenuOptionBindingName(player, p) == "MenuConfirm"; }) > 1 )
+			{
+				options.erase(samAction);
+			}
 		}
 	}
 	return options;
@@ -11865,7 +11906,8 @@ static std::vector<ItemContextMenuPrompts> samVanillaMenuOptions(const int playe
 std::vector<ItemContextMenuPrompts> getContextMenuOptionsForItem(const int player, Item* item)
 {
 	std::vector<ItemContextMenuPrompts> options = samVanillaMenuOptions(player, item);
-	if ( !item || !SAMMpInput::itemActionLabel(player, item->type) ) { return options; }
+	const int samActions = (int)SAMMpInput::itemActions(player, item).size();
+	if ( !samActions ) { return options; }
 	if ( !item->node || item->node->list != &stats[player]->inventory || openedChest[player]
 		|| players[player]->gui_mode == GUI_MODE_SHOP
 		|| GenericGUI[player].tinkerGUI.bOpen || GenericGUI[player].alchemyGUI.bOpen
@@ -11875,7 +11917,10 @@ std::vector<ItemContextMenuPrompts> getContextMenuOptionsForItem(const int playe
 		return options;
 	}
 	auto at = std::find_if(options.begin(), options.end(), [](ItemContextMenuPrompts p) { return p == PROMPT_APPRAISE || p == PROMPT_DROP; });
-	options.insert(at, PROMPT_SAM_ACTION);
+	for ( int which = 0; which < samActions; ++which )
+	{
+		at = options.insert(at, (ItemContextMenuPrompts)(PROMPT_SAM_ACTION + which)) + 1;
+	}
 	return options;
 }
 
