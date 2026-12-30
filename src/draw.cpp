@@ -676,12 +676,19 @@ void createCommonDrawResources() {
         "uniform sampler2D uTexture;"
         "uniform float uFogDistance;"
         "uniform vec4 uFogColor;"
+        "uniform vec4 uSamGlint;"       // S.A.M: a styled nametag's band of light: middle, half width, slant; no width = none
+        "uniform vec4 uSamGlintColor;"
         "out vec4 FragColor;"
     
         "void main() {"
         "vec4 Texture = texture(uTexture, TexCoord);"
         "FragColor = Texture * uLightFactor * uLightColor + uColorAdd;"
         "if (FragColor.a <= 0) discard;"
+        "if (uSamGlint.y > 0.0) {"
+        "float glint = max(0.0, 1.0 - abs(TexCoord.x + TexCoord.y * uSamGlint.z - uSamGlint.x) / uSamGlint.y);"
+        "glint *= uSamGlintColor.a * max(Texture.r, max(Texture.g, Texture.b));"   // not on the black outline
+        "FragColor.rgb = mix(FragColor.rgb, uSamGlintColor.rgb * uLightColor.rgb, glint);"
+        "}"
         
         "if (uFogDistance > 0.0) {"
         "float dist = length(uCameraPos.xyz - WorldPos.xyz);"

@@ -5338,6 +5338,7 @@ void actMonster(Entity* my)
 			my->monsterHitTime = HITRATE / 2; // stop this incrementing to HITRATE but leave monster ready to strike shortly after.
 		}
 
+		SAMMonsters::holdShield(my); // S.A.M: sam_monster_defend
 		if ( my->monsterDefend != MONSTER_DEFEND_NONE )
 		{
 			if ( myStats->type == EARTH_ELEMENTAL )
@@ -5349,7 +5350,7 @@ void actMonster(Entity* my)
 			}
 			else
 			{
-				if ( my->monsterState != MONSTER_STATE_ATTACK
+				if ( (my->monsterState != MONSTER_STATE_ATTACK && !SAMMonsters::holdsShield(my->getUID()))
 					|| myStats->shield == nullptr )
 				{
 					myStats->defending = false;
@@ -14006,6 +14007,11 @@ int Entity::shouldMonsterDefend(Stat& myStats, const Entity& target, const Stat&
 	if ( itemTypeIsQuiver(myStats.shield->type) )
 	{
 		return MONSTER_DEFEND_NONE;
+	}
+
+	if ( SAMMonsters::holdsShield(getUID()) )
+	{
+		return MONSTER_DEFEND_HOLD; // S.A.M: sam_monster_defend
 	}
 
 	if ( monsterSpecialState > 0 && !(myStats.type == BUGBEAR && monsterSpecialState == BUGBEAR_DEFENSE) )

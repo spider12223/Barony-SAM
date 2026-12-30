@@ -2222,12 +2222,14 @@ void glDrawSpriteFromImage(view_t* camera, Entity* entity, std::string text, int
 	}
 	const char* font = "fonts/pixel_maz.ttf#32#2";
 	bool glow = false;
+	Uint32 glint = 0;
 #ifndef EDITOR
 	// S.A.M: a tag a mod styled (sam_set_monster_nametag); its colour is already in skill[1]
 	if ( !useTextAsImgPath && entity->behavior == &actSpriteNametag ) {
 		if ( auto style = SAMNametags::styleForTag(entity) ) {
 			if ( !style->font.empty() ) { font = style->font.c_str(); }
 			glow = style->glow;
+			if ( text != "+" ) { glint = style->glint; }   // the name, not its sparkle motes
 		}
 	}
 #endif
@@ -2346,10 +2348,25 @@ void glDrawSpriteFromImage(view_t* camera, Entity* entity, std::string text, int
     const float cameraPos[4] = {(float)camera->x * 32.f, -(float)camera->z, (float)camera->y * 32.f, 1.f};
     GL_CHECK_ERR(glUniform4fv(shader.uniform("uCameraPos"), 1, cameraPos));
 
+    // S.A.M: every 3 s a slanted band of light crosses the name in 0.8 s, at its own moment for each creature
+    const Uint32 glintAge = (ticks + entity->parent * 29) % 150;
+    const bool drawGlint = glint && w > 0.f && glintAge < 40;
+    if (drawGlint) {
+        const float slant = 0.5f * h / w, halfWidth = 0.6f * h / w;
+        const float middle = -halfWidth + (1.f + slant + 2.f * halfWidth) * glintAge / 39.f;
+        const GLfloat band[4] = { middle, halfWidth, slant, 0.f };
+        const GLfloat color[4] = { (glint >> 24) / 255.f, ((glint >> 16) & 0xff) / 255.f, ((glint >> 8) & 0xff) / 255.f, (glint & 0xff) / 255.f };
+        GL_CHECK_ERR(glUniform4fv(shader.uniform("uSamGlint"), 1, band));
+        GL_CHECK_ERR(glUniform4fv(shader.uniform("uSamGlintColor"), 1, color));
+    }
+
     // draw
     spriteMesh.draw();
     
     // reset GL state
+    if (drawGlint) {
+        GL_CHECK_ERR(glUniform4fv(shader.uniform("uSamGlint"), 1, empty));   // health bars share this shader
+    }
     GL_CHECK_ERR(glDepthRange(0, 1));
     if (mode == REALCOLORS) {
         GL_CHECK_ERR(glDisable(GL_BLEND));

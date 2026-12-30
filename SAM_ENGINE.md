@@ -157,7 +157,8 @@ A mod can give one creature its own nametag (`sam_set_monster_nametag`). The tag
 | file | call | what it is for |
 |---|---|---|
 | `draw.cpp` | `samDrawStyledNametag` (in `drawEntities3D`) | draws a styled creature's one tag and its motes, by the style's range and Barony's own hide rules |
-| `opengl.cpp` | `SAMNametags::styleForTag` (in `glDrawSpriteFromImage`) | the tag's font, and a soft pulse when it glows |
+| `opengl.cpp` | `SAMNametags::styleForTag` (in `glDrawSpriteFromImage`) | the tag's font, a soft pulse when it glows, and the band of light of `glint` |
+| `draw.cpp` | `uSamGlint`, `uSamGlintColor` (in `sprite_bright_fragment_glsl`) | draws that band, on the letters only; without a width, which is what every other sprite has, it does nothing |
 | `actsprite.cpp` | `SAMNametags::styleForTag`, `tagRemoved` (in `actSpriteNametag`) | the tag's height; a style is dropped with its creature |
 | `game.cpp` | `SAMNametags::followerLeaving`, `followerArrived` (the floor change) | a follower keeps its style on the next floor |
 
@@ -309,3 +310,23 @@ The data is kept outside the item, under an `appearance` number no other item ha
 `SAMTest::fast`, `film`, `filming`, `filmFrame`, `frameMs` and `fpsCap` (in `game.cpp`, `init.cpp`, `opengl.cpp`,
 `actmonster.cpp`, `engine/audio/init_audio.cpp` and `engine/audio/sound.cpp`) act only when the game is started with a
 `-samtest` option: a run without a window, faster than real time, or one that is written to a film.
+
+## Creatures that parry (unreleased, contributed by RumpleIVSkin)
+
+Only players could parry: `Entity::attack` took the pose for a creature, but nothing animated it or ended it.
+
+| file | call | what it is for |
+|---|---|---|
+| `entity.cpp` | `MONSTER_POSE_PARRY` in `Entity::handleWeaponArmAttack` | the arm of a parrying creature, as a player's, for 35 ticks; then the pose ends |
+| `entity.cpp` | `world.on_monster_attack_start` (in `Entity::attack`, where a creature's wind-up begins) | a melee swing begins; host only, nothing for a ranged weapon |
+
+## Creatures that sneak and raise a shield (unreleased, contributed by RumpleIVSkin)
+
+`Stat::sneaking` is cleared for every creature each tick, and `monsterDefend` was only decided in the middle of an attack.
+Both do nothing for a creature no script asked about.
+
+| file | call | what it is for |
+|---|---|---|
+| `entity.cpp` | `SAMMonsters::sneaks` in `Entity::entityLightAfterReductions` | a creature told to sneak is seen like a sneaking player |
+| `actmonster.cpp` | `SAMMonsters::holdShield` in `actMonster` | raises and lowers the shield at the right tick, and tells the clients |
+| `actmonster.cpp` | `SAMMonsters::holdsShield` in `actMonster` and `Entity::shouldMonsterDefend` | a held shield stays up outside a fight, and through every decision inside one |

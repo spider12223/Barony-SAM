@@ -628,6 +628,12 @@ int Entity::entityLightAfterReductions(Stat& myStats, Entity* observer)
 				}
 			}
 		}
+#ifndef EDITOR
+		else if ( behavior == &actMonster && SAMMonsters::sneaks(getUID()) && !myStats.defending )
+		{
+			sneaking = true; // S.A.M: sam_set_monster_sneaking
+		}
+#endif
 
 		real_t sneakEffectiveness = 1.0;
 		if ( !strncmp(map.filename, "fortress", 8) )
@@ -10635,6 +10641,18 @@ void Entity::attack(int pose, int charge, Entity* target)
 					if (myStats->type != SLIME && myStats->type != RAT && myStats->type != SCARAB) {
 					    serverUpdateEntitySkill(this, 9);
 					}
+				}
+
+				// S.A.M: a creature's melee swing begins. The blow lands when the wind-up ends, so a script has time to answer it.
+				if ( multiplayer != CLIENT && behavior == &actMonster && !hasRangedWeapon()
+					&& ((pose >= MONSTER_POSE_MELEE_WINDUP1 && pose <= MONSTER_POSE_MELEE_WINDUP3) || pose == MONSTER_POSE_FLAIL_SWING_WINDUP) )
+				{
+					SamEvent samEv;
+					samEv.setName("world.on_monster_attack_start");
+					samEv.i("uid", (long long)getUID());
+					samEv.i("target_uid", (long long)(uidToEntity(monsterTarget) ? monsterTarget : 0));
+					samEv.i("weapon_type", myStats->weapon ? (long long)myStats->weapon->type : -1);
+					samEv.fire();
 				}
 				return; // don't execute the attack, let the monster animation call the attack() function again.
 			}
@@ -22878,6 +22896,35 @@ void Entity::handleWeaponArmAttack(Entity* weaponarm)
 					this->attack(1, 0, nullptr);
 				}
 			}
+		}
+	}
+	// S.A.M: sam_monster_parry. The same arm as a parrying player's (actplayer.cpp); without this a creature never left the pose.
+	else if ( monsterAttack == MONSTER_POSE_PARRY )
+	{
+		if ( monsterAttackTime == 0 )
+		{
+			// init rotations
+			this->monsterArmbended = 0;
+			this->monsterWeaponYaw = 0;
+			weaponarm->pitch = 0;
+			weaponarm->roll = -PI / 4;
+			weaponarm->skill[1] = 0;
+		}
+		else
+		{
+			limbAnimateToLimit(this, ANIMATE_WEAPON_YAW, -0.15, 15 * PI / 8, false, 0.0);
+			limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.25, 15 * PI / 8, false, 0.0);
+		}
+
+		++monsterAttackTime; // manually increment counter
+		if ( monsterAttackTime >= 35 )
+		{
+			weaponarm->skill[0] = rightbody->skill[0];
+			this->monsterWeaponYaw = 0;
+			weaponarm->pitch = rightbody->pitch;
+			weaponarm->roll = 0;
+			this->monsterArmbended = 0;
+			monsterAttack = 0;
 		}
 	}
 	else if ( monsterAttack == MONSTER_POSE_FLAIL_SWING_WINDUP )
