@@ -9,7 +9,8 @@ makes to the engine, on top of the original Barony git history.
 |---|---|
 | `upstream-base` | upstream Barony commit `962a5ce3`, the point S.A.M forked from (4 commits after `v5.0.2`) |
 | `sam-framework` | `upstream-base` plus every S.A.M engine change |
-| `sam-v3.18.0` | the tip of `sam-framework`, matching S.A.M Framework v3.18.0 (commit `d8c4fec`) |
+| `sam-v3.19.0` | the tip of `sam-framework`, matching S.A.M Framework v3.19.0 (commit `254ecb4`) |
+| `sam-v3.18.0` | the engine as of S.A.M Framework v3.18.0 (commit `d8c4fec`) |
 | `sam-v3.17.0` | the engine as of S.A.M Framework v3.17.0 (commit `28d3474`) |
 | `sam-v3.16.0` | the engine as of S.A.M Framework v3.16.0 (commit `ec21b8b`) |
 | `sam-v3.15.0` | the engine as of S.A.M Framework v3.15.0 (commit `739f540`) |
@@ -39,8 +40,10 @@ and ally-items branch (pull request #1, merged with its commits) and one more,
 `S.A.M Framework v3.15.0: engine changes from v3.14.1 to v3.15.0`, v3.16.0 is RumpleIVSkin's companion
 tools branch (pull request #2, merged with its commits) and one more,
 `S.A.M Framework v3.16.0: engine changes from v3.15.0 to v3.16.0`, v3.17.0 is one more,
-`S.A.M Framework v3.17.0: engine changes from v3.16.0 to v3.17.0`, and v3.18.0 is one more,
-`S.A.M Framework v3.18.0: engine changes from v3.17.0 to v3.18.0`. Build a `sam-vX.Y.Z` tag against the
+`S.A.M Framework v3.17.0: engine changes from v3.16.0 to v3.17.0`, v3.18.0 is one more,
+`S.A.M Framework v3.18.0: engine changes from v3.17.0 to v3.18.0`, and v3.19.0 is RumpleIVSkin's companion
+moves branch (pull request #3, merged with its commits) and one more,
+`S.A.M Framework v3.19.0: engine changes from v3.18.0 to v3.19.0`. Build a `sam-vX.Y.Z` tag against the
 SAM-Framework tag `vX.Y.Z` with the same number.
 
 ## Finding the hooks
@@ -78,7 +81,7 @@ The build expects the framework as a sibling folder named `SAM-Framework`:
 ```
 workspace/
   Barony/          this repo
-  SAM-Framework/   https://github.com/spider12223/SAM-Framework  (tag v3.18.0)
+  SAM-Framework/   https://github.com/spider12223/SAM-Framework  (tag v3.19.0)
 ```
 
 `CMakeLists.txt` and `src/CMakeLists.txt` add `../SAM-Framework/framework` to the include path and
@@ -311,7 +314,7 @@ The data is kept outside the item, under an `appearance` number no other item ha
 `actmonster.cpp`, `engine/audio/init_audio.cpp` and `engine/audio/sound.cpp`) act only when the game is started with a
 `-samtest` option: a run without a window, faster than real time, or one that is written to a film.
 
-## Creatures that parry (unreleased, contributed by RumpleIVSkin)
+## Creatures that parry (3.19.0, contributed by RumpleIVSkin)
 
 Only players could parry: `Entity::attack` took the pose for a creature, but nothing animated it or ended it.
 
@@ -320,7 +323,7 @@ Only players could parry: `Entity::attack` took the pose for a creature, but not
 | `entity.cpp` | `MONSTER_POSE_PARRY` in `Entity::handleWeaponArmAttack` | the arm of a parrying creature, as a player's, for 35 ticks; then the pose ends |
 | `entity.cpp` | `world.on_monster_attack_start` (in `Entity::attack`, where a creature's wind-up begins) | a melee swing begins; host only, nothing for a ranged weapon |
 
-## Creatures that sneak and raise a shield (unreleased, contributed by RumpleIVSkin)
+## Creatures that sneak and raise a shield (3.19.0, contributed by RumpleIVSkin)
 
 `Stat::sneaking` is cleared for every creature each tick, and `monsterDefend` was only decided in the middle of an attack.
 Both do nothing for a creature no script asked about.
@@ -330,3 +333,26 @@ Both do nothing for a creature no script asked about.
 | `entity.cpp` | `SAMMonsters::sneaks` in `Entity::entityLightAfterReductions` | a creature told to sneak is seen like a sneaking player |
 | `actmonster.cpp` | `SAMMonsters::holdShield` in `actMonster` | raises and lowers the shield at the right tick, and tells the clients |
 | `actmonster.cpp` | `SAMMonsters::holdsShield` in `actMonster` and `Entity::shouldMonsterDefend` | a held shield stays up outside a fight, and through every decision inside one |
+
+## Name tags with a glint (3.19.0, contributed by RumpleIVSkin)
+
+| file | call | what it is for |
+|---|---|---|
+| `draw.cpp`, `opengl.cpp` | the glint uniform of the bright sprite shader | a band of light that passes over a name tag; off for every sprite that does not ask for it |
+
+## A mod's own walls, floors and skies (3.19.0)
+
+| file | call | what it is for |
+|---|---|---|
+| `init.cpp` | `SAMTiles::install` (in `generateTileTextures`) | a mod's tiles are drawn behind the game's own in the same texture |
+| `files.cpp` | `SAMTiles::paint` (in `loadMap`) | `paint_maps`: the tiles of one map are changed as it loads |
+| `mod_tools.cpp` | `SAMTiles::pending` (in `Mods::loadMods`) | the texture is made again when only a mod's own tiles changed |
+
+## Messages that wait too long (3.19.0)
+
+Both act only while mods are loaded.
+
+| file | call | what it is for |
+|---|---|---|
+| `net.cpp` | `samRepeat` (in `handleSafePacket`) | a repeated message is answered again, because its receipt was lost |
+| `game.cpp` | the second loop over `safePacketsSent` (in `gameLogic`) | besides the two newest messages, the six that waited longest are sent again |

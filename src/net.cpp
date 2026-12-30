@@ -10373,7 +10373,10 @@ bool handleSafePacket()
 
 			//auto tmp1 = std::chrono::high_resolution_clock::now();
 			auto find = safePacketsReceivedMap[fromClientnum].find(receivedPacketNum);
-			if ( find != safePacketsReceivedMap[fromClientnum].end() )
+			// S.A.M: a repeat means that the receipt was lost, so with mods it is sent again. Without one the sender kept
+			// the message, and hundreds of delivered ones stood in the way of those that really were missing.
+			const bool samRepeat = find != safePacketsReceivedMap[fromClientnum].end();
+			if ( samRepeat && Mods::numCurrentModsLoaded <= 0 )
 			{
 				return true;
 			}
@@ -10415,6 +10418,7 @@ bool handleSafePacket()
 					sendPacket(net_sock, -1, net_packet, j - 1);
 				}
 			}
+			if ( samRepeat ) { return true; }
 			net_packet->len = c - 9;
 			Uint8 bytedata[NET_PACKET_SIZE];
 			memcpy(&bytedata, net_packet->data + 9, net_packet->len);

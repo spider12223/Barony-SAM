@@ -33,6 +33,7 @@
 #include "ui/LoadingScreen.hpp"
 #ifndef EDITOR
 #include "sam_travel.hpp"
+#include "sam_tiles.hpp"
 #endif
 #ifdef EDITOR
 #include "editor.hpp"
@@ -2622,6 +2623,9 @@ int loadMap(const char* filename2, map_t* destmap, list_t* entlist, list_t* crea
             }
         }
     }
+#ifndef EDITOR
+	SAMTiles::paint(filename, destmap->tiles, mapsize, destmap->flags[MAP_FLAG_CEILINGTILE], destmap->skybox); // S.A.M: "paint_maps"
+#endif
 
 	for (c = 0; c < numentities; c++)
 	{

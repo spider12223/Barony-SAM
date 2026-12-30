@@ -129,6 +129,7 @@ list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_item_box.cpp" # the box of an item a mod customised - game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_catalog.cpp" # read the game content registries - game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_rooms.cpp" # prefab room injection into vanilla levelsets
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_tiles.cpp" # walls, floors and skies of a mod's own - game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_world.cpp" # world queries, terrain and mechanisms
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_rules.cpp" # stat modifiers, effect immunity, the XP curve
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_speed.cpp" # sam_set_game_speed: the simulation clock, singleplayer only

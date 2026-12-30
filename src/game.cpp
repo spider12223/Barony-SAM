@@ -1205,6 +1205,7 @@ void gameLogic(void)
 	if ( !(ticks % 4) )
 	{
 		j = 0;
+		nextnode = nullptr;
 		for ( node = safePacketsSent.first; node != nullptr; node = nextnode )
 		{
 			nextnode = node->next;
@@ -1221,6 +1222,21 @@ void gameLogic(void)
 			if ( j >= MAXDELETES )
 			{
 				break;
+			}
+		}
+		// S.A.M: that was the two newest. While a mod keeps sending, a lost message (a teleport) further back never had
+		// its turn, so with mods the ones that waited longest go again too. A game without S.A.M repeats no lost receipt
+		// (handleSafePacket), so there is a limit here as well: 40 tries, over three seconds.
+		if ( Mods::numCurrentModsLoaded > 0 && nextnode )
+		{
+			j = 0;
+			node_t* const samStop = nextnode;
+			for ( node = safePacketsSent.last; node != nullptr && j < 6; node = nextnode, ++j )
+			{
+				nextnode = node == samStop ? nullptr : node->prev;
+				packetsend_t* packet = (packetsend_t*)node->element;
+				sendPacket(packet->sock, packet->channel, packet->packet, packet->hostnum, true);
+				if ( ++packet->tries >= 40 ) { list_RemoveNode(node); }
 			}
 		}
 	}

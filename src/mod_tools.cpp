@@ -35,6 +35,7 @@ See LICENSE for details.
 #include "sam_races.hpp"   // S.A.M per-race limb models (resolveLimbModels)
 #include "sam_sounds.hpp" // S.A.M custom sound registration (appendSounds)
 #include "sam_music.hpp"
+#include "sam_tiles.hpp"
 #endif
 #include <thread>
 #include <future>
@@ -11965,6 +11966,10 @@ void Mods::loadMods()
 	{
 		physfsReloadTiles(true);
 		Mods::tileListRequireReloadUnmodded = false;
+	}
+	if ( SAMTiles::pending() ) // S.A.M: tiles of a mod's own, when neither reload above had a reason to run
+	{
+		generateTileTextures();
 	}
 
 	updateLoadingScreen(40);

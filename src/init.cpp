@@ -45,6 +45,7 @@
 #include "sam_logger.hpp" // S.A.M Framework logger
 #ifndef EDITOR
 #include "sam_test.hpp"   // S.A.M: a fast test run has no window
+#include "sam_tiles.hpp"  // S.A.M: tiles of a mod's own
 #endif
 #include "cppfuncs.hpp"
 #include "ui/Text.hpp"
@@ -1149,6 +1150,7 @@ void generateTileTextures() {
 #else
 	readTilesJson();
     const int size = *cvar_tileTextureSize;
+    SAMTiles::install(size); // S.A.M: a mod's own tiles, behind the game's
 #endif
     
     const int w = size; // width of a tile texture
