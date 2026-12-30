@@ -23,8 +23,6 @@
 #include "prng.hpp"
 #include "mod_tools.hpp"
 #include "collision.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp" // S.A.M scripting hooks
 #include "sam_event.hpp"
 #include "sam_loot.hpp"       // S.A.M: the "chest" roll context and world.on_fixture_loot for the lockpick capstone reward
 
@@ -1046,15 +1044,10 @@ void Item::applyOrb(int player, ItemType type, Entity& entity)
 			// matched the pedestal (the ritual advanced), 0 when it was the wrong orb.
 			{
 				const long long samCorrect = playSound ? 1 : 0;
-				SAMLua::Event ev;
+				SamEvent ev;
 				ev.setName("world.on_orb_placed").i("player", player)
 					.i("pedestal", (long long)entity.getUID()).i("orb_type", (long long)type).i("correct", samCorrect);
-				SAMLua::dispatchEvent(ev);
-
-				SAMJs::Event jsev;
-				jsev.setName("world.on_orb_placed").i("player", player)
-					.i("pedestal", (long long)entity.getUID()).i("orb_type", (long long)type).i("correct", samCorrect);
-				SAMJs::dispatchEvent(jsev);
+				ev.fire();
 			}
 
 			Item* item = stats[player]->weapon;

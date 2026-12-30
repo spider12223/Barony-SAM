@@ -5724,6 +5724,11 @@ void ItemTooltips_t::formatItemDetails(const int player, std::string tooltipType
 		{
 			proficiency = PRO_RANGED;
 		}
+		// S.A.M: a mod's weapon names the skill it trains, not that of the tooltip it borrowed.
+		if ( item.type >= SAM_ITEM_ID_BASE && items[item.type].item_slot == EQUIPPABLE_IN_SLOT_WEAPON && getWeaponSkill(&item) >= 0 )
+		{
+			proficiency = getWeaponSkill(&item);
+		}
 
 		if ( detailTag.compare("weapon_base_atk") == 0 )
 		{
@@ -5783,7 +5788,7 @@ void ItemTooltips_t::formatItemDetails(const int player, std::string tooltipType
 		}
 		else if ( detailTag.compare("weapon_atk_from_player_stat") == 0 )
 		{
-			if ( item.type == TOOL_WHIP )
+			if ( samAttackLike(item.type) == TOOL_WHIP )
 			{
 				int atk = (stats[player] ? statGetDEX(stats[player], players[player]->entity) : 0);
 				atk += (stats[player] ? statGetSTR(stats[player], players[player]->entity) : 0);
@@ -5800,7 +5805,7 @@ void ItemTooltips_t::formatItemDetails(const int player, std::string tooltipType
 				atk = std::min(atk / 2, atk);
 				snprintf(buf, sizeof(buf), str.c_str(), (int)(atk * 100 * Entity::PlayerAttackMeleeStatFactor));
 			}
-			else if ( item.type == RAPIER )
+			else if ( samAttackLike(item.type) == RAPIER )
 			{
 				int atk = (stats[player] ? statGetDEX(stats[player], players[player]->entity) : 0);
 				snprintf(buf, sizeof(buf), str.c_str(), (int)(atk * 100 * Entity::PlayerAttackMeleeStatFactor));
@@ -11670,7 +11675,7 @@ void Mods::unloadMods(bool force)
 	mountedFilepaths.clear();
 	Mods::disableSteamAchievements = false;
 
-	// S.A.M Framework — tear the mod registry back down to vanilla on unload.
+	// S.A.M Framework -- tear the mod registry back down to vanilla on unload.
 	SAMLoader::unload();
 
     if (force) {
@@ -11881,7 +11886,7 @@ void Mods::loadMods()
 
 	Mods::customContentLoadedFirstTime = true;
 
-	// S.A.M Framework — mod folders are now mounted; scan them for mod.json and
+	// S.A.M Framework -- mod folders are now mounted; scan them for mod.json and
 	// (re)load. Mods::mountedFilepaths holds the resolved path for every
 	// subscribed Workshop item and local mod. This runs every time the player
 	// starts a modded game, so SAMLoader fully rebuilds its registry each call.
@@ -11930,7 +11935,7 @@ void Mods::loadMods()
 	// that pass computes its range from `nummodels` as it stands, so appending here
 	// keeps our models invisible to it and its replacements invisible to us. Growing
 	// the model tables reallocs them, and this is the one point in the frame where the
-	// engine already tears down and rebuilds polymodels wholesale — so nothing is
+	// engine already tears down and rebuilds polymodels wholesale -- so nothing is
 	// holding a stale pointer across it. Don't move this call.
 	SAMItems::registerModModels();
 

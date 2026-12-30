@@ -26,9 +26,7 @@
 #include "../prng.hpp"
 #include "../mod_tools.hpp"
 #include "../paths.hpp"
-#include "sam_lua_runtime.hpp"
 #include "sam_event.hpp"      // SamEvent: one build, both runtimes
-#include "sam_js_runtime.hpp"
 #include "sam_mp_input.hpp"   // a joiner's "not enough mana" reported to the host
 #include "sam_spells.hpp"     // SAMSpells::scriptName: a custom spell answers with its declared "ns:spell" id
 #include "sam_party.hpp"      // SAMParty::followerLeader: the player a monster follows

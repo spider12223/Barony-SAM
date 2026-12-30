@@ -693,7 +693,7 @@ void initClassStats(const int classnum, void* myStats)
 		}
 	}
 	// S.A.M v0.7.0 Feature 5: runtime class-stat overrides + class passives. Applied as
-	// the final ABSOLUTE word — after the vanilla/SAM deltas AND the challenge-run block
+	// the final ABSOLUTE word -- after the vanilla/SAM deltas AND the challenge-run block
 	// (mods intentionally win over challenge runs), but before the HP/MP clamp + OLDHP
 	// recompute below so HP/MAXHP still normalize. No-op unless a script called
 	// sam_patch_class / sam_add_class_passive. Runs for every class (vanilla + custom)
@@ -3425,7 +3425,7 @@ void initClass(const int player)
 
 	// S.A.M: a custom class id (>= SAM_CLASS_ID_BASE) is neither <= CLASS_MONK nor inside
 	// the DLC range checked below, so without this a custom-class character on a monster
-	// race started with ZERO polymorph potions — the item those races need to enter shops
+	// race started with ZERO polymorph potions -- the item those races need to enter shops
 	// and trade with NPCs. Treat custom classes like the base classes and grant the same.
 	if ( stats[player]->stat_appearance == 0
 		&& (client_classes[player] <= CLASS_MONK || client_classes[player] >= SAM_CLASS_ID_BASE)

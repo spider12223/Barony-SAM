@@ -15,6 +15,7 @@
 #include "../stat.hpp"
 #include "../messages.hpp"
 #include "../entity.hpp"
+#include "sam_carry.hpp"   // S.A.M: an extra ring is in none of the slots the messages to the host name
 #include "sam_classes.hpp" // S.A.M custom classes at the Assist Shrine
 #include "sam_recipes.hpp" // S.A.M mod-declared tinkering recipes
 #include "sam_items.hpp"   // S.A.M custom-item icon paths (crafting-cost material icons)
@@ -6486,7 +6487,7 @@ void GenericGUIMenu::uncurseItem(Item* item)
 	messagePlayer(gui_player, MESSAGE_MISC, Language::get(348), item->description());
 
 	closeGUI();
-	if ( multiplayer == CLIENT && itemIsEquipped(item, gui_player) )
+	if ( multiplayer == CLIENT && itemIsEquipped(item, gui_player) && !SAMCarry::isExtraRing(item, gui_player) )
 	{
 		// the client needs to inform the server that their equipment was uncursed.
 		int armornum = 0;
@@ -7336,7 +7337,7 @@ void GenericGUIMenu::repairItem(Item* item)
 		messagePlayer(gui_player, MESSAGE_MISC, Language::get(872), item->getName());
 	}
 	closeGUI();
-	if ( multiplayer == CLIENT && isEquipped )
+	if ( multiplayer == CLIENT && isEquipped && !SAMCarry::isExtraRing(item, gui_player) )
 	{
 		// the client needs to inform the server that their equipment was repaired.
 		int armornum = 0;
@@ -10665,7 +10666,7 @@ void GenericGUIMenu::tinkeringCreateCraftableItemList()
 		const int samOpenKitFilter = samCustomKit ? samOpenKit : -1;
 
 		// 1. Drop any vanilla entry a mod asked to remove. This hides the CRAFT entry
-		//    only — salvaging and repairing that item are separate systems, untouched.
+		//    only -- salvaging and repairing that item are separate systems, untouched.
 		//    A custom kit drops ALL of them, since it is a separate crafting surface.
 		for ( size_t i = 0; i < items.size(); )
 		{
@@ -10706,7 +10707,7 @@ void GenericGUIMenu::tinkeringCreateCraftableItemList()
 			}
 			if ( !SAMRecipes::entryAtIndex(r, samType, samStatus, samX, samY, samPinned) )
 			{
-				continue; // unresolved item (its mod isn't loaded) — already warned
+				continue; // unresolved item (its mod isn't loaded) -- already warned
 			}
 			// A recipe naming an item that is ALREADY craftable (i.e. a vanilla entry) is a
 			// RE-COST, not a second entry: tinkeringGetCraftingCost / ...HasSkillLVLToCraft
@@ -10742,7 +10743,7 @@ void GenericGUIMenu::tinkeringCreateCraftableItemList()
 				// this is the common failure. Say so loudly: an out-of-grid recipe would
 				// otherwise be silently invisible AND unclickable.
 				SAM_WARN("RECIPES", "Tinkering grid is full (" + std::to_string(samMaxX) + "x"
-					+ std::to_string(samMaxY) + ") — no room for '" + SAMRecipes::itemIdAtIndex(r)
+					+ std::to_string(samMaxY) + ") -- no room for '" + SAMRecipes::itemIdAtIndex(r)
 					+ "'. Hide a vanilla recipe with { \"remove\": \"<ITEM>\" } to free a cell.");
 				continue;
 			}
@@ -10765,8 +10766,8 @@ void GenericGUIMenu::tinkeringCreateCraftableItemList()
 		if ( items.empty() )
 		{
 			SAM_DEBUG("RECIPES", samCustomKit
-				? "This kit has no recipes bound to it — showing an empty grid."
-				: "Every vanilla craftable was hidden and none were added — empty grid.");
+				? "This kit has no recipes bound to it -- showing an empty grid."
+				: "Every vanilla craftable was hidden and none were added -- empty grid.");
 		}
 	}
 
@@ -38187,7 +38188,7 @@ void GenericGUIMenu::AssistShrineGUI_t::updateAssistShrine()
 								{
 									auto hpmp_values = classTooltip->findField("hpmp_values");
 									// ClassDescriptions::data is a map KEYED BY class id, not a contiguous
-									// array — the old std::min(itemType, size-1) yielded a non-existent key
+									// array -- the old std::min(itemType, size-1) yielded a non-existent key
 									// for a S.A.M custom class (id >= 1000), and map[] default-constructing
 									// that entry crashed when its survivalComplexity was read. Use a real key:
 									// the class itself if it has description data, else Barbarian as a safe
@@ -38204,7 +38205,7 @@ void GenericGUIMenu::AssistShrineGUI_t::updateAssistShrine()
 								auto difficulty_stars = classTooltip->findField("difficulty_stars");
 								{
 									// ClassDescriptions::data is a map KEYED BY class id, not a contiguous
-									// array — the old std::min(itemType, size-1) yielded a non-existent key
+									// array -- the old std::min(itemType, size-1) yielded a non-existent key
 									// for a S.A.M custom class (id >= 1000), and map[] default-constructing
 									// that entry crashed when its survivalComplexity was read. Use a real key:
 									// the class itself if it has description data, else Barbarian as a safe

@@ -15,6 +15,8 @@ See LICENSE for details.
 #include "entity.hpp"
 #ifndef EDITOR
 #include "sam_bodies.hpp" // custom creature body models
+#include "sam_carry.hpp"  // S.A.M: extra rings
+#include "sam_worn.hpp"
 #include "sam_monsters.hpp" // sam_set_monster_tactics: retreat_below, and forgetting a creature that is gone
 #endif
 #include "sam_items.hpp" // custom weapon skill (weapon_skill); "worn_like" for hats, masks, gloves, boots
@@ -37,13 +39,14 @@ See LICENSE for details.
 #include "menu.hpp"
 #include "mod_tools.hpp"
 #include "sam_classes.hpp" // S.A.M Framework custom classes
-#include "sam_races.hpp"   // S.A.M custom races — declared allegiance overlay
+#include "sam_races.hpp"   // S.A.M custom races -- declared allegiance overlay
 #include "sam_lua_runtime.hpp"
-#include "sam_event.hpp"      // SamEvent: one build, both runtimes
-#include "sam_effects.hpp"     // S.A.M custom status effects — flat attribute modifiers
+#include "sam_event.hpp"       // S.A.M: an event for scripts
+#include "sam_grab.hpp"        // S.A.M: a carried creature
+#include "sam_tuning.hpp"      // S.A.M: how fast a player gets hungry
+#include "sam_effects.hpp"     // S.A.M custom status effects -- flat attribute modifiers
 #include "sam_combat.hpp"      // S.A.M species damage resistance + the on_damage_multiplier hook
 #include "sam_rules.hpp"       // S.A.M stat modifiers, effect immunity, the XP curve
-#include "sam_js_runtime.hpp"  // S.A.M Framework JavaScript + TypeScript runtime
 #include "sam_loot.hpp"        // S.A.M: the "monster" roll context around createMonsterEquipment
 #include "interface/ui.hpp"
 #ifdef __ARM_NEON__
@@ -100,7 +103,7 @@ struct ClassBaseGrowths
 	{
 		// S.A.M custom class ids (>= SAM_CLASS_ID_BASE) sit far outside this table, so the
 		// bounds check below silently sent every one of them to the "default" row at index
-		// 0 — meaning every custom class ever published shared identical HP/MP growth and
+		// 0 -- meaning every custom class ever published shared identical HP/MP growth and
 		// HP/MP regen no matter what its JSON said. Build the row from the class's own
 		// "growth" block instead. This one lookup feeds all three callers: per-level
 		// growth, health regen, and mana regen.
@@ -109,7 +112,7 @@ struct ClassBaseGrowths
 			if ( const SAMClassDef* samDef = SAMClasses::getClass(classnum) )
 			{
 				// Scratch row: every caller binds the reference and reads it immediately,
-				// never holding two at once, so one static is safe here — and unlike a
+				// never holding two at once, so one static is safe here -- and unlike a
 				// cache it can never go stale when a mod is reloaded.
 				static ClassHPMPValues samRow;
 				samRow.baseHP      = samDef->growthHP;
@@ -3511,7 +3514,7 @@ void Entity::modHP(int amount)
 		}
 	}
 
-	// S.A.M scripting hook (v0.7.0): on_before_damage — fires just before a player's HP
+	// S.A.M scripting hook (v0.7.0): on_before_damage -- fires just before a player's HP
 	// is reduced, letting a script rewrite the incoming damage via sam_modify_damage
 	// (e.g. a Last-Stand shield or full invincibility). Host-authoritative. The guard
 	// against an already-active window prevents a script that deals damage inside the
@@ -3544,14 +3547,14 @@ void Entity::modHP(int amount)
 		amount = -(int)samFinal; // apply the (possibly rewritten) damage
 		if ( amount == 0 )
 		{
-			// Damage fully negated by a script — nothing to apply, and the vanilla
+			// Damage fully negated by a script -- nothing to apply, and the vanilla
 			// on_damage_taken hook below won't fire (oldHP == HP).
 			inputs.addRumbleForPlayerHPLoss(skill[2], 0);
 			return;
 		}
 	}
 
-	// S.A.M scripting hook: on_before_monster_damage — the monster-side counterpart of
+	// S.A.M scripting hook: on_before_monster_damage -- the monster-side counterpart of
 	// on_before_damage above. A script rewrites the incoming value with
 	// sam_modify_monster_damage, which is what makes "double damage to undead" or "this
 	// boss ignores fire" expressible without an engine change. Setting it to 0 negates the
@@ -3625,17 +3628,11 @@ void Entity::modHP(int amount)
 			const long long samMonDmg    = (long long)( oldHP - entitystats->HP );
 			const int       samMonLethal = ( entitystats->HP <= 0 ) ? 1 : 0;
 
-			SAMLua::Event ev;
+			SamEvent ev;
 			ev.setName("on_monster_damaged").i("monster_uid", samMonUid).i("monster_type", samMonType)
 				.i("damage", samMonDmg).i("hp", entitystats->HP).i("max_hp", entitystats->MAXHP)
 				.i("attacker_uid", 0).i("lethal", samMonLethal);
-			SAMLua::dispatchEvent(ev);
-
-			SAMJs::Event jsev;
-			jsev.setName("on_monster_damaged").i("monster_uid", samMonUid).i("monster_type", samMonType)
-				.i("damage", samMonDmg).i("hp", entitystats->HP).i("max_hp", entitystats->MAXHP)
-				.i("attacker_uid", 0).i("lethal", samMonLethal);
-			SAMJs::dispatchEvent(jsev);
+			ev.fire();
 		}
 	}
 }
@@ -3947,26 +3944,9 @@ int Entity::getHungerTickRate(Stat* myStats, bool isPlayer, bool checkItemsEffec
 	int hungerring = 0;
 	if ( checkItemsEffects )
 	{
-		if ( myStats->ring != NULL )
+		if ( const Item* ring = SAMCarry::ring(myStats, RING_SLOWDIGESTION) ) // S.A.M: extra rings too
 		{
-			if ( myStats->ring->type == RING_SLOWDIGESTION )
-			{
-				if ( myStats->ring->beatitude >= 0 )
-				{
-					hungerring = 1;
-				}
-				else
-				{
-					if ( isPlayer && shouldInvertEquipmentBeatitude(myStats) )
-					{
-						hungerring = 1;
-					}
-					else
-					{
-						hungerring = -1;
-					}
-				}
-			}
+			hungerring = ring->beatitude >= 0 || (isPlayer && shouldInvertEquipmentBeatitude(myStats)) ? 1 : -1;
 		}
 	}
 
@@ -4083,7 +4063,7 @@ int Entity::getHungerTickRate(Stat* myStats, bool isPlayer, bool checkItemsEffec
 	}
 
 	hungerTickRate = std::max(hungerTickRate, 1);
-	return hungerTickRate;
+	return isPlayer ? SAMTuning::hungerTicks(myStats, hungerTickRate) : hungerTickRate; // S.A.M: sam_set_hunger_rate
 }
 
 void Entity::monsterRollLevelUpStats(int increasestat[3])
@@ -4245,14 +4225,15 @@ void Entity::handleEffects(Stat* myStats)
 		int maxHPMod = 0;
 		int maxMPMod = 0;
 		bool updateHPMPForClients = false;
-		if ( myStats->ring && myStats->ring->type == RING_RESOLVE )
+		for ( const Item* ring : SAMCarry::rings(myStats) ) // S.A.M: extra rings too
 		{
+			if ( ring->type != RING_RESOLVE ) { continue; }
 			maxHPMod += 10;
 			maxMPMod += 10;
-			if ( myStats->ring->beatitude >= 0 || shouldInvertEquipmentBeatitude(myStats) )
+			if ( ring->beatitude >= 0 || shouldInvertEquipmentBeatitude(myStats) )
 			{
-				maxHPMod += 10 * std::min(2, (int)abs(myStats->ring->beatitude));
-				maxMPMod += 10 * std::min(2, (int)abs(myStats->ring->beatitude));
+				maxHPMod += 10 * std::min(2, (int)abs(ring->beatitude));
+				maxMPMod += 10 * std::min(2, (int)abs(ring->beatitude));
 			}
 		}
 		if ( myStats->getEffectActive(EFF_STURDINESS) )
@@ -4260,6 +4241,7 @@ void Entity::handleEffects(Stat* myStats)
 			maxHPMod += 10;
 		}
 
+		SAMWorn::addMax(myStats, maxHPMod, maxMPMod); // S.A.M: a mod item's MAXHP and MAXMP
 		if ( maxHPMod != myStats->MISC_FLAGS[STAT_FLAG_HP_BONUS] )
 		{
 			real_t oldRatio = myStats->HP / (real_t)myStats->MAXHP;
@@ -4876,7 +4858,7 @@ void Entity::handleEffects(Stat* myStats)
 
 		// S.A.M scripting hook: notify Lua + JavaScript/TypeScript behavior scripts
 		// that a player just leveled up. Host-authoritative ONLY (never on a remote
-		// client). Only COPIED primitives cross into scripts — never an Entity*/Stat*.
+		// client). Only COPIED primitives cross into scripts -- never an Entity*/Stat*.
 		if ( player >= 0 && multiplayer != CLIENT )
 		{
 			// Which stats rose this level (names only, a copied string).
@@ -4892,22 +4874,13 @@ void Entity::handleEffects(Stat* myStats)
 			}
 
 			// Lua scripts.
-			SAMLua::Event ev;
+			SamEvent ev;
 			ev.setName("player.on_level_up");
 			ev.i("player", player);
 			ev.i("level", myStats->LVL);
 			ev.i("amount", myStats->LVL); // new level number (scripts read event.amount)
 			ev.s("stats", statsRose);
-			SAMLua::dispatchEvent(ev);
-
-			// JavaScript + TypeScript scripts (identical event + fields).
-			SAMJs::Event jsev;
-			jsev.setName("player.on_level_up");
-			jsev.i("player", player);
-			jsev.i("level", myStats->LVL);
-			jsev.i("amount", myStats->LVL);
-			jsev.s("stats", statsRose);
-			SAMJs::dispatchEvent(jsev);
+			ev.fire();
 		}
 
 		// inform clients of stat changes
@@ -5755,14 +5728,11 @@ void Entity::handleEffects(Stat* myStats)
 	}
 
 	// random teleportation
-	if ( myStats->ring != NULL )
+	if ( SAMCarry::ring(myStats, RING_TELEPORTATION) ) // S.A.M: extra rings too
 	{
-		if ( myStats->ring->type == RING_TELEPORTATION )
+		if ( local_rng.rand() % 1000 == 0 )   // .1% chance every frame
 		{
-			if ( local_rng.rand() % 1000 == 0 )   // .1% chance every frame
-			{
-				teleportRandom();
-			}
+			teleportRandom();
 		}
 	}
 
@@ -8582,9 +8552,9 @@ real_t Entity::getACEffectiveness(Entity* my, Stat* myStats, bool isPlayer, Enti
 	{
 		blessings += cursedItemIsBuff ? abs(myStats->cloak->beatitude) : myStats->cloak->beatitude;
 	}
-	if ( myStats->ring && Item::doesItemProvideBeatitudeAC(myStats->ring->type) )
+	for ( const Item* ring : SAMCarry::rings(myStats) ) // S.A.M: extra rings too
 	{
-		blessings += cursedItemIsBuff ? abs(myStats->ring->beatitude) : myStats->ring->beatitude;
+		if ( Item::doesItemProvideBeatitudeAC(ring->type) ) { blessings += cursedItemIsBuff ? abs(ring->beatitude) : ring->beatitude; }
 	}
 	if ( myStats->mask && Item::doesItemProvideBeatitudeAC(myStats->mask->type) )
 	{
@@ -8665,9 +8635,9 @@ Sint32 Entity::getAttack(Entity* my, Stat* myStats, bool isPlayer, int chargeMod
 				attack += 3 + (shouldInvertEquipmentBeatitude(myStats) ? abs(beatitude) : beatitude);
 			}
 		}
-		if ( myStats->ring )
+		for ( const Item* ring : SAMCarry::rings(myStats) ) // S.A.M: extra rings too
 		{
-			int beatitude = myStats->ring->beatitude;
+			int beatitude = ring->beatitude;
 			attack += 1 + (shouldInvertEquipmentBeatitude(myStats) ? abs(beatitude) : beatitude);
 		}
 	}
@@ -8681,7 +8651,7 @@ Sint32 Entity::getAttack(Entity* my, Stat* myStats, bool isPlayer, int chargeMod
 		*returnWeaponAttackValue = attack;
 	}
 
-	if ( !shapeshifted && myStats->weapon && myStats->weapon->type == RAPIER )
+	if ( !shapeshifted && myStats->weapon && samAttackLike(myStats->weapon->type) == RAPIER )
 	{
 		int atk = statGetDEX(myStats, my);
 		if ( chargeModifier >= 0 && chargeModifier < Stat::getMaxAttackCharge(myStats) && my && my->behavior == &actPlayer )
@@ -8697,7 +8667,7 @@ Sint32 Entity::getAttack(Entity* my, Stat* myStats, bool isPlayer, int chargeMod
 			attack += atk;
 		}
 	}
-	else if ( !shapeshifted && myStats->weapon && myStats->weapon->type == TOOL_WHIP )
+	else if ( !shapeshifted && myStats->weapon && samAttackLike(myStats->weapon->type) == TOOL_WHIP )
 	{
 		int atk = statGetSTR(myStats, my) + statGetDEX(myStats, my);
 		atk = std::min(atk / 2, atk);
@@ -8734,7 +8704,7 @@ Sint32 Entity::getAttack(Entity* my, Stat* myStats, bool isPlayer, int chargeMod
 		{
 			attack += atk;
 		}
-		if ( !shapeshifted && myStats->weapon && myStats->weapon->type == STEEL_FLAIL )
+		if ( !shapeshifted && myStats->weapon && samAttackLike(myStats->weapon->type) == STEEL_FLAIL )
 		{
 			if ( (my && my->behavior == &actMonster) )
 			{
@@ -9032,15 +9002,15 @@ Sint32 statGetSTR(Stat* entitystats, Entity* my)
 			STR += (cursedItemIsBuff ? abs(entitystats->helmet->beatitude) : entitystats->helmet->beatitude);
 		}
 	}
-	if ( entitystats->ring != nullptr )
+	for ( const Item* ring : SAMCarry::rings(entitystats) ) // S.A.M: extra rings too
 	{
-		if ( entitystats->ring->type == RING_STRENGTH )
+		if ( ring->type == RING_STRENGTH )
 		{
-			if ( entitystats->ring->beatitude >= 0 || cursedItemIsBuff )
+			if ( ring->beatitude >= 0 || cursedItemIsBuff )
 			{
 				STR++;
 			}
-			STR += (cursedItemIsBuff ? abs(entitystats->ring->beatitude) : entitystats->ring->beatitude);
+			STR += (cursedItemIsBuff ? abs(ring->beatitude) : ring->beatitude);
 		}
 	}
 	if ( entitystats->getEffectActive(EFF_SHRINE_RED_BUFF) )
@@ -9548,15 +9518,15 @@ Sint32 statGetCON(Stat* entitystats, Entity* my)
 		}
 	}
 
-	if ( entitystats->ring != nullptr )
+	for ( const Item* ring : SAMCarry::rings(entitystats) ) // S.A.M: extra rings too
 	{
-		if ( entitystats->ring->type == RING_CONSTITUTION )
+		if ( ring->type == RING_CONSTITUTION )
 		{
-			if ( entitystats->ring->beatitude >= 0 || cursedItemIsBuff )
+			if ( ring->beatitude >= 0 || cursedItemIsBuff )
 			{
 				CON++;
 			}
-			CON += (cursedItemIsBuff ? abs(entitystats->ring->beatitude) : entitystats->ring->beatitude);
+			CON += (cursedItemIsBuff ? abs(ring->beatitude) : ring->beatitude);
 		}
 	}
 	if ( entitystats->helmet != nullptr )
@@ -10054,15 +10024,15 @@ Sint32 statGetCHR(Stat* entitystats, Entity* my)
 			CHR += (cursedItemIsBuff ? abs(entitystats->mask->beatitude) : entitystats->mask->beatitude);
 		}
 	}
-	if ( entitystats->ring != nullptr )
+	for ( const Item* ring : SAMCarry::rings(entitystats) ) // S.A.M: extra rings too
 	{
-		if ( entitystats->ring->type == RING_ADORNMENT )
+		if ( ring->type == RING_ADORNMENT )
 		{
-			if ( entitystats->ring->beatitude >= 0 || cursedItemIsBuff )
+			if ( ring->beatitude >= 0 || cursedItemIsBuff )
 			{
 				CHR++;
 			}
-			CHR += (cursedItemIsBuff ? abs(entitystats->ring->beatitude) : entitystats->ring->beatitude);
+			CHR += (cursedItemIsBuff ? abs(ring->beatitude) : ring->beatitude);
 		}
 	}
 
@@ -10269,9 +10239,9 @@ bool Entity::isInvisible() const
 	}
 
 	// wearing invisibility ring
-	if ( entitystats->ring != NULL )
+	for ( const Item* ring : SAMCarry::rings(entitystats) ) // S.A.M: extra rings too
 	{
-		if ( entitystats->ring->type == RING_INVISIBILITY )
+		if ( ring->type == RING_INVISIBILITY )
 		{
 			return true;
 		}
@@ -10335,6 +10305,11 @@ bool Entity::isMobile()
 	}
 
 	if ( behavior == &actMonster && MainMenu::isCutsceneActive() )
+	{
+		return false;
+	}
+
+	if ( behavior == &actMonster && SAMGrab::holds(getUID()) ) // S.A.M: sam_carry_creature
 	{
 		return false;
 	}
@@ -10856,6 +10831,8 @@ void Entity::attack(int pose, int charge, Entity* target)
 			}
 		}
 
+		if ( SAMMonsters::onlyShown(this) ) { return; } // S.A.M: sam_show_attack
+
 		if ( myStats->type == SHADOW )
 		{
 			if ( myStats->getEffectActive(EFF_INVISIBLE) )
@@ -10926,7 +10903,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 
 		Entity* sweepAttackTimer = nullptr;
 		if ( player >= 0 
-			&& pose == 2 && !shapeshifted && myStats->weapon && myStats->weapon->type == CLAYMORE_SWORD
+			&& pose == 2 && !shapeshifted && myStats->weapon && samAttackLike(myStats->weapon->type) == CLAYMORE_SWORD
 			&& charge >= Stat::getMaxAttackCharge(myStats) / 2 
 			&& target == nullptr )
 		{
@@ -10936,7 +10913,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 			playSoundEntity(this, 770 + local_rng.rand() % 4, 108); // whoosh noise
 		}
 
-		// S.A.M scripting hook: player.on_attack_start — a real attack swing was initiated
+		// S.A.M scripting hook: player.on_attack_start -- a real attack swing was initiated
 		// (any weapon type), BEFORE hit/damage resolution. Host-only, players only. For normal
 		// player attacks `target` is null (the melee target is found later via lineTrace).
 		if ( player >= 0 && multiplayer != CLIENT )
@@ -11413,17 +11390,17 @@ void Entity::attack(int pose, int charge, Entity* target)
 					}
 				}
 				Entity* entity = nullptr;
-				if ( myStats->weapon->type == SLING )
+				if ( samAttackLike(myStats->weapon->type) == SLING )
 				{
 					entity = newEntity(78, 1, map.entities, nullptr); // rock
 					playSoundEntity(this, 239 + local_rng.rand() % 3, 96);
 				}
-				else if ( myStats->weapon->type == CROSSBOW 
-					|| myStats->weapon->type == HEAVY_CROSSBOW
+				else if ( samAttackLike(myStats->weapon->type) == CROSSBOW 
+					|| samAttackLike(myStats->weapon->type) == HEAVY_CROSSBOW
 					|| myStats->weapon->type == BLACKIRON_CROSSBOW )
 				{
 					entity = newEntity(167, 1, map.entities, nullptr); // bolt
-					if ( myStats->weapon->type == HEAVY_CROSSBOW )
+					if ( samAttackLike(myStats->weapon->type) == HEAVY_CROSSBOW )
 					{
 						playSoundEntity(this, 411 + local_rng.rand() % 3, 128);
 						if ( this->behavior == &actPlayer && this->skill[2] > 0 )
@@ -11794,8 +11771,8 @@ void Entity::attack(int pose, int charge, Entity* target)
 				return;
 			}
 		}
-		bool whip = myStats->weapon && myStats->weapon->type == TOOL_WHIP && !shapeshifted;
-		bool flail = myStats->weapon && myStats->weapon->type == STEEL_FLAIL && !shapeshifted;
+		bool whip = myStats->weapon && samAttackLike(myStats->weapon->type) == TOOL_WHIP && !shapeshifted;
+		bool flail = myStats->weapon && samAttackLike(myStats->weapon->type) == STEEL_FLAIL && !shapeshifted;
 		bool miss = false;
 		bool guard = false;
 		int strikeRange = STRIKERANGE;
@@ -12104,7 +12081,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 			hit.entity = target;
 		}
 
-		// S.A.M scripting hook: player.on_miss — a melee swing connected with nothing (whiffed
+		// S.A.M scripting hook: player.on_miss -- a melee swing connected with nothing (whiffed
 		// into air, or the target evaded). !guard excludes magician's-armor nullifies. Host-only,
 		// players only; ranged/thrown misses spawn a projectile and are not covered here.
 		if ( player >= 0 && multiplayer != CLIENT && hit.entity == nullptr && !guard )
@@ -13252,11 +13229,11 @@ void Entity::attack(int pose, int charge, Entity* target)
 							}
 							else
 							{
-								parriedDamage = hitstats->weapon && hitstats->weapon->type == RAPIER ?
+								parriedDamage = hitstats->weapon && samAttackLike(hitstats->weapon->type) == RAPIER ?
 									Entity::getAttack(hit.entity, hitstats, hit.entity->behavior == &actPlayer, 0) : 0;
 
 								parriedSkill = getWeaponSkill(hitstats->weapon);
-								if ( hitstats->weapon && hitstats->weapon->type == RAPIER )
+								if ( hitstats->weapon && samAttackLike(hitstats->weapon->type) == RAPIER )
 								{
 									real_t variance = 20;
 									real_t baseSkillModifier = 50.0; // 40-60 base
@@ -13537,7 +13514,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 					real_t chargeMult = (real_t)std::min(2, 
 						static_cast<int>(std::max(charge, static_cast<int>(Stat::getMaxAttackCharge(myStats) / 2)) 
 														/ ((double)(Stat::getMaxAttackCharge(myStats) / 2))));
-					if ( myStats->weapon && myStats->weapon->type == RAPIER && !shapeshifted )
+					if ( myStats->weapon && samAttackLike(myStats->weapon->type) == RAPIER && !shapeshifted )
 					{
 						if ( charge >= Stat::getMaxAttackCharge(myStats) )
 						{
@@ -13587,7 +13564,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 							Compendium_t::Events_t::eventUpdate(playerhit, Compendium_t::CPDM_BLOCKED_ATTACKS, hitstats->shield->type, 1);
 							Compendium_t::Events_t::eventUpdate(playerhit, Compendium_t::CPDM_BLOCKED_HIGHEST_DMG, hitstats->shield->type, myAttack);
 						}
-						// S.A.M scripting hook: player.on_block — fires on ANY block while
+						// S.A.M scripting hook: player.on_block -- fires on ANY block while
 						// defending with a shield, not only a full (0-damage) block, so a
 						// "react on block" script is reliable even when the shield only
 						// partially absorbs the hit (custom shields give little base AC, so
@@ -13757,32 +13734,20 @@ void Entity::attack(int pose, int charge, Entity* target)
 						const int       samWpnType = ( myStats && myStats->weapon ) ? (int)myStats->weapon->type : -1;
 						const int       samLethal  = ( oldHP > 0 && hitstats->HP <= 0 ) ? 1 : 0;
 
-						SAMLua::Event ev;
+						SamEvent ev;
 						ev.setName("player.on_hit").i("player", player).i("target_uid", samTgtUid)
 							.i("target_type", samTgtType).i("damage", damage)
 							.i("weapon_type", samWpnType).i("lethal", samLethal)
 							.i("charge", samCharge).i("max_charge", samMaxCharge).i("fully_charged", samFullCharge);
-						SAMLua::dispatchEvent(ev);
-
-						SAMJs::Event jsev;
-						jsev.setName("player.on_hit").i("player", player).i("target_uid", samTgtUid)
-							.i("target_type", samTgtType).i("damage", damage)
-							.i("weapon_type", samWpnType).i("lethal", samLethal)
-							.i("charge", samCharge).i("max_charge", samMaxCharge).i("fully_charged", samFullCharge);
-						SAMJs::dispatchEvent(jsev);
+						ev.fire();
 
 						// A lethal blow also fires on_kill (this melee path only).
 						if ( samLethal )
 						{
-							SAMLua::Event kev;
+							SamEvent kev;
 							kev.setName("player.on_kill").i("player", player).i("target_uid", samTgtUid)
 								.i("target_type", samTgtType).i("was_lethal", 1);
-							SAMLua::dispatchEvent(kev);
-
-							SAMJs::Event jkev;
-							jkev.setName("player.on_kill").i("player", player).i("target_uid", samTgtUid)
-								.i("target_type", samTgtType).i("was_lethal", 1);
-							SAMJs::dispatchEvent(jkev);
+							kev.fire();
 
 							SAMLua::noteKill(player); // Part 5: session kill counter
 						}
@@ -14041,7 +14006,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 								degradeOnZeroDMG += skillLVL; // increase by 1-5
 								degradeOnNormalDMG += (skillLVL * 10); // increase by 10-50
 							}
-							if ( myStats->weapon && myStats->weapon->type == TOOL_WHIP )
+							if ( myStats->weapon && samAttackLike(myStats->weapon->type) == TOOL_WHIP )
 							{
 								degradeOnZeroDMG = degradeOnNormalDMG; // don't degrade faster on 0 dmg.
 							}
@@ -14090,11 +14055,11 @@ void Entity::attack(int pose, int charge, Entity* target)
 							{
 								degradeWeapon = false;
 							}
-							else if ( myStats->weapon && myStats->weapon->type == TOOL_WHIP )
+							else if ( myStats->weapon && samAttackLike(myStats->weapon->type) == TOOL_WHIP )
 							{
 								degradeWeapon = false;
 							}
-							else if ( myStats->weapon && myStats->weapon->type == RAPIER )
+							else if ( myStats->weapon && samAttackLike(myStats->weapon->type) == RAPIER )
 							{
 								degradeWeapon = false;
 							}
@@ -16325,7 +16290,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 
 						spawnBang(this->x + cos(this->yaw) * 2, this->y + sin(this->yaw) * 2, 0);
 
-						if ( hitstats->weapon && hitstats->weapon->type == RAPIER )
+						if ( hitstats->weapon && samAttackLike(hitstats->weapon->type) == RAPIER )
 						{
 							Sint32 oldHP = myStats->HP;
 							this->modHP(-parriedDamage);
@@ -16751,7 +16716,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 										// 5 seconds bleeding minimum
 										hitstats->EFFECTS_TIMERS[EFF_BLEEDING] = std::max(hitstats->EFFECTS_TIMERS[EFF_BLEEDING], 250); 
 									}
-									else if ( myStats->weapon && myStats->weapon->type == TOOL_WHIP )
+									else if ( myStats->weapon && samAttackLike(myStats->weapon->type) == TOOL_WHIP )
 									{
 										// 5 seconds bleeding minimum
 										hitstats->EFFECTS_TIMERS[EFF_BLEEDING] = std::max(hitstats->EFFECTS_TIMERS[EFF_BLEEDING], 250);
@@ -17652,9 +17617,9 @@ int AC(Stat* stat)
 	{
 		armor += stat->cloak->armorGetAC(stat);
 	}
-	if ( stat->ring )
+	for ( const Item* ring : SAMCarry::rings(stat) ) // S.A.M: extra rings too
 	{
-		armor += stat->ring->armorGetAC(stat);
+		armor += ring->armorGetAC(stat);
 	}
 	if ( stat->mask )
 	{
@@ -18858,7 +18823,7 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 				}
 			}
 		}
-		// S.A.M scripting hook: player.on_xp_gained — a player recipient is about to gain
+		// S.A.M scripting hook: player.on_xp_gained -- a player recipient is about to gain
 		// kill XP. Fires BEFORE the award (it used to fire after) so a script can rewrite the
 		// amount with sam_modify_value -- custom progression curves, an XP-boost class, a
 		// cursed item that halves gains. awardXP recurses for shared/party XP, but each
@@ -18867,17 +18832,11 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 		{
 			SAMLua::hookValueBegin("player.on_xp_gained", (long long)gain);
 
-			SAMLua::Event evPre;
+			SamEvent evPre;
 			evPre.setName("player.on_xp_gained");
 			evPre.i("player", skill[2]).i("amount", (long long)gain).s("source_type", "kill")
 				.i("monster_type", srcStats ? (long long)srcStats->type : -1);
-			SAMLua::dispatchEvent(evPre);
-
-			SAMJs::Event jsevPre;
-			jsevPre.setName("player.on_xp_gained");
-			jsevPre.i("player", skill[2]).i("amount", (long long)gain).s("source_type", "kill")
-				.i("monster_type", srcStats ? (long long)srcStats->type : -1);
-			SAMJs::dispatchEvent(jsevPre);
+			evPre.fire();
 
 			gain = (int)SAMLua::hookValueEnd();
 		}
@@ -20054,7 +20013,7 @@ bool Entity::checkEnemy(Entity* your)
 			//
 			// Applied here, at the END of the allegiance chain, so it overrides the host
 			// body's verdict but still leaves masks (below) and confusion (further below)
-			// free to override IT — the same order of precedence a vanilla race gets.
+			// free to override IT -- the same order of precedence a vanilla race gets.
 			//
 			// Unreachable without a race mod: playerRace is 0 for every vanilla race, so
 			// the guard fails before declaredAllegiance is even called. stat_appearance
@@ -20672,7 +20631,7 @@ bool Entity::checkFriend(Entity* your)
 			//
 			// Applied here, at the END of the allegiance chain, so it overrides the host
 			// body's verdict. checkEnemy runs the mirror of this block, in the same spot,
-			// with the sense flipped — the two must agree or a monster will decline to
+			// with the sense flipped -- the two must agree or a monster will decline to
 			// attack an ally it also refuses to help.
 			//
 			// Unreachable without a race mod: playerRace is 0 for every vanilla race, so
@@ -21652,9 +21611,9 @@ bool isLevitating(Stat* mystats)
 	{
 		return true;
 	}
-	if ( mystats->ring != NULL )
+	for ( const Item* ring : SAMCarry::rings(mystats) ) // S.A.M: extra rings too
 	{
-		if ( mystats->ring->type == RING_LEVITATION )
+		if ( ring->type == RING_LEVITATION )
 		{
 			return true;
 		}
@@ -22164,7 +22123,7 @@ int Entity::getAttackPose() const
 
 				|| myStats->type == SHADOW )
 			{
-				if ( myStats->weapon->type == CROSSBOW || myStats->weapon->type == HEAVY_CROSSBOW 
+				if ( samAttackLike(myStats->weapon->type) == CROSSBOW || samAttackLike(myStats->weapon->type) == HEAVY_CROSSBOW 
 					|| myStats->weapon->type == BLACKIRON_CROSSBOW )
 				{
 					pose = MONSTER_POSE_RANGED_WINDUP1;
@@ -22225,9 +22184,9 @@ int Entity::getAttackPose() const
 				|| myStats->type == SHADOW )
 			{
 				if ( getWeaponSkill(myStats->weapon) == PRO_AXE || getWeaponSkill(myStats->weapon) == PRO_MACE
-					|| myStats->weapon->type == TOOL_WHIP )
+					|| samAttackLike(myStats->weapon->type) == TOOL_WHIP )
 				{
-					if ( myStats->weapon->type == STEEL_FLAIL )
+					if ( samAttackLike(myStats->weapon->type) == STEEL_FLAIL )
 					{
 						if ( local_rng.rand() % 5 == 0 )
 						{
@@ -23233,6 +23192,8 @@ Uint32 Entity::getMonsterFootstepSound(int footstepType, int bootSprite)
 
 void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 {
+	// S.A.M: a mod weapon with "attack_like" and a model of its own is held like the weapon it names.
+	auto samHeld = [weaponLimb]() { return SAMItems::likeModel(weaponLimb->sprite, false); };
 	if ( weaponLimb == nullptr || weaponArmLimb == nullptr )
 	{
 		return;
@@ -23253,7 +23214,7 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 
 	if ( weaponLimb->flags[INVISIBLE] == false || weaponLimb->flags[INVISIBLE_DITHER] ) //TODO: isInvisible()?
 	{
-		if ( weaponLimb->sprite == items[SHORTBOW].index
+		if ( samHeld() == items[SHORTBOW].index
 			|| weaponLimb->sprite == items[BONE_SHORTBOW].index )
 		{
 			weaponLimb->x = weaponArmLimb->x - .5 * cos(weaponArmLimb->yaw);
@@ -23262,10 +23223,10 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 			weaponLimb->pitch = weaponArmLimb->pitch + .25;
 		}
 		else if ( weaponLimb->sprite == items[ARTIFACT_BOW].index 
-			|| weaponLimb->sprite == items[LONGBOW].index
+			|| samHeld() == items[LONGBOW].index
 			|| weaponLimb->sprite == items[BRANCH_BOW].index
 			|| weaponLimb->sprite == items[BRANCH_BOW_INFECTED].index
-			|| weaponLimb->sprite == items[COMPOUND_BOW].index )
+			|| samHeld() == items[COMPOUND_BOW].index )
 		{
 			if ( isPlayer && monsterType == HUMAN )
 			{
@@ -23282,7 +23243,7 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 				weaponLimb->pitch = weaponArmLimb->pitch + .25;
 			}
 
-			if ( weaponLimb->sprite == items[LONGBOW].index )
+			if ( samHeld() == items[LONGBOW].index )
 			{
 				weaponLimb->x -= .5 * cos(weaponArmLimb->yaw);
 				weaponLimb->y -= .5 * sin(weaponArmLimb->yaw);
@@ -23293,13 +23254,13 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 				weaponLimb->x -= .5 * cos(weaponArmLimb->yaw);
 				weaponLimb->y -= .5 * sin(weaponArmLimb->yaw);
 			}
-			else if ( weaponLimb->sprite == items[COMPOUND_BOW].index )
+			else if ( samHeld() == items[COMPOUND_BOW].index )
 			{
 				weaponLimb->x += .5 * cos(weaponArmLimb->yaw);
 				weaponLimb->y += .5 * sin(weaponArmLimb->yaw);
 			}
 		}
-		else if ( weaponLimb->sprite == items[CROSSBOW].index || weaponLimb->sprite == items[HEAVY_CROSSBOW].index
+		else if ( samHeld() == items[CROSSBOW].index || samHeld() == items[HEAVY_CROSSBOW].index
 			|| weaponLimb->sprite == items[BLACKIRON_CROSSBOW].index )
 		{
 			weaponLimb->x = weaponArmLimb->x;
@@ -23455,12 +23416,12 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 	weaponLimb->scalex = 1.f;
 	weaponLimb->scaley = 1.f;
 	weaponLimb->scalez = 1.f;
-	if ( weaponLimb->sprite == items[TOOL_WHIP].index || weaponLimb->sprite == items[TOOL_WHIP].index + 1 )
+	if ( samHeld() == items[TOOL_WHIP].index || samHeld() == items[TOOL_WHIP].index + 1 )
 	{
 		if ( myAttack != 2 )
 		{
 			weaponLimb->pitch -= PI / 8;
-			if ( weaponLimb->sprite == items[TOOL_WHIP].index + 1 )
+			if ( samHeld() == items[TOOL_WHIP].index + 1 )
 			{
 				weaponLimb->pitch -= PI / 8;
 			}
@@ -23471,30 +23432,30 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 			{
 				if ( weaponArmLimb->pitch >= 3 * PI / 2 )
 				{
-					if ( weaponLimb->sprite == items[TOOL_WHIP].index )
+					if ( samHeld() == items[TOOL_WHIP].index )
 					{
-						weaponLimb->sprite += 1;
+						weaponLimb->sprite = SAMItems::attackModel(weaponLimb->sprite, items[TOOL_WHIP].index + 1, false);
 					}
 				}
 				else if ( weaponArmLimb->pitch >= PI / 10 )
 				{
-					if ( weaponLimb->sprite == items[TOOL_WHIP].index + 1 )
+					if ( samHeld() == items[TOOL_WHIP].index + 1 )
 					{
-						weaponLimb->sprite = items[TOOL_WHIP].index;
+						weaponLimb->sprite = SAMItems::attackModel(weaponLimb->sprite, items[TOOL_WHIP].index, false);
 					}
 				}
 			}
 			else
 			{
-				weaponLimb->sprite = items[TOOL_WHIP].index;
+				weaponLimb->sprite = SAMItems::attackModel(weaponLimb->sprite, items[TOOL_WHIP].index, false);
 			}
 		}
 		else
 		{
-			weaponLimb->sprite = items[TOOL_WHIP].index;
+			weaponLimb->sprite = SAMItems::attackModel(weaponLimb->sprite, items[TOOL_WHIP].index, false);
 		}
 	}
-	else if ( weaponLimb->sprite >= items[STEEL_FLAIL].index && weaponLimb->sprite <= items[STEEL_FLAIL].index + 2 )
+	else if ( samHeld() >= items[STEEL_FLAIL].index && samHeld() <= items[STEEL_FLAIL].index + 2 )
 	{
 		if ( myAttack == MONSTER_POSE_FLAIL_SWING )
 		{
@@ -23502,17 +23463,17 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 			weaponLimb->roll += spin;
 			weaponLimb->pitch += 0.1 * cos(spin + 0.5 * PI); // wobbly
 			weaponLimb->yaw += 0.1 * sin(spin + 0.5 * PI); // wobbly
-			weaponLimb->sprite = items[STEEL_FLAIL].index + 1;
+			weaponLimb->sprite = SAMItems::attackModel(weaponLimb->sprite, items[STEEL_FLAIL].index + 1, false);
 		}
 		else
 		{
 			if ( myAttack > 0 && !neutralPose && myAttack != MONSTER_POSE_FLAIL_SWING_RETURN )
 			{
-				weaponLimb->sprite = items[STEEL_FLAIL].index + 2;
+				weaponLimb->sprite = SAMItems::attackModel(weaponLimb->sprite, items[STEEL_FLAIL].index + 2, false);
 			}
 			else
 			{
-				weaponLimb->sprite = items[STEEL_FLAIL].index;
+				weaponLimb->sprite = SAMItems::attackModel(weaponLimb->sprite, items[STEEL_FLAIL].index, false);
 			}
 		}
 	}
@@ -23582,7 +23543,7 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 					break;
 			}
 		}
-		else if ( weaponLimb->sprite == items[TOOL_WHIP].index || weaponLimb->sprite == items[TOOL_WHIP].index + 1 )
+		else if ( samHeld() == items[TOOL_WHIP].index || samHeld() == items[TOOL_WHIP].index + 1 )
 		{
 			weaponLimb->focalx += 1;
 			weaponLimb->focalz += 1.5;
@@ -23605,20 +23566,20 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 				weaponLimb->focalz -= 1;
 			}
 		}
-		else if ( weaponLimb->sprite == items[CROSSBOW].index 
-			|| weaponLimb->sprite == items[HEAVY_CROSSBOW].index
+		else if ( samHeld() == items[CROSSBOW].index 
+			|| samHeld() == items[HEAVY_CROSSBOW].index
 			|| weaponLimb->sprite == items[BLACKIRON_CROSSBOW].index )
 		{
 			weaponLimb->focalx += 2.1;
 			weaponLimb->focaly -= 0.1;
 		}
-		else if ( weaponLimb->sprite == items[SHORTBOW].index || weaponLimb->sprite == items[ARTIFACT_BOW].index
-			|| weaponLimb->sprite == items[LONGBOW].index || weaponLimb->sprite == items[BRANCH_BOW].index
+		else if ( samHeld() == items[SHORTBOW].index || weaponLimb->sprite == items[ARTIFACT_BOW].index
+			|| samHeld() == items[LONGBOW].index || weaponLimb->sprite == items[BRANCH_BOW].index
 			|| weaponLimb->sprite == items[BRANCH_BOW_INFECTED].index
-			|| weaponLimb->sprite == items[COMPOUND_BOW].index
+			|| samHeld() == items[COMPOUND_BOW].index
 			|| weaponLimb->sprite == items[BONE_SHORTBOW].index )
 		{
-			if ( weaponLimb->sprite == items[SHORTBOW].index
+			if ( samHeld() == items[SHORTBOW].index
 				|| weaponLimb->sprite == items[BONE_SHORTBOW].index )
 			{
 				switch ( monsterType )
@@ -23664,7 +23625,7 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 				}
 			}
 			else if ( weaponLimb->sprite == items[ARTIFACT_BOW].index
-				|| weaponLimb->sprite == items[LONGBOW].index
+				|| samHeld() == items[LONGBOW].index
 				|| weaponLimb->sprite == items[BRANCH_BOW].index
 				|| weaponLimb->sprite == items[BRANCH_BOW_INFECTED].index )
 			{
@@ -23679,7 +23640,7 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 						weaponLimb->focalx += -0.5;
 						weaponLimb->focaly += 0;
 						weaponLimb->focalz += 1.75;
-						if ( weaponLimb->sprite == items[LONGBOW].index
+						if ( samHeld() == items[LONGBOW].index
 							|| weaponLimb->sprite == items[BRANCH_BOW].index
 							|| weaponLimb->sprite == items[BRANCH_BOW_INFECTED].index )
 						{
@@ -23727,7 +23688,7 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 					default:
 						break;
 				}
-				if ( weaponLimb->sprite == items[LONGBOW].index
+				if ( samHeld() == items[LONGBOW].index
 					|| weaponLimb->sprite == items[BRANCH_BOW].index
 					|| weaponLimb->sprite == items[BRANCH_BOW_INFECTED].index )
 				{
@@ -23740,7 +23701,7 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 					weaponLimb->focalz += 0;
 				}
 			}
-			else if ( weaponLimb->sprite == items[COMPOUND_BOW].index )
+			else if ( samHeld() == items[COMPOUND_BOW].index )
 			{
 				switch ( monsterType )
 				{
@@ -23902,12 +23863,12 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 					break;
 			}
 		}
-		else if ( weaponLimb->sprite == items[TOOL_WHIP].index + 1 )
+		else if ( samHeld() == items[TOOL_WHIP].index + 1 )
 		{
 			weaponLimb->focalx += 5.5;
 			weaponLimb->focalz += 3.5;
 		}
-		else if ( weaponLimb->sprite == items[TOOL_WHIP].index )
+		else if ( samHeld() == items[TOOL_WHIP].index )
 		{
 			weaponLimb->focalx += 1.5;
 			weaponLimb->focalz += 2.5;
@@ -23924,7 +23885,7 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 		weaponLimb->yaw -= sin(weaponArmLimb->roll) * PI / 2;
 		weaponLimb->pitch += cos(weaponArmLimb->roll) * PI / 2;
 
-		if ( weaponLimb->sprite == items[STEEL_FLAIL].index + 1 )
+		if ( samHeld() == items[STEEL_FLAIL].index + 1 )
 		{
 			weaponLimb->x += 3.25 * cos(weaponArmLimb->yaw);
 			weaponLimb->y += 3.25 * sin(weaponArmLimb->yaw);
@@ -23984,7 +23945,7 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 		weaponLimb->focalx += 0.5;
 		weaponLimb->focalz -= 1.0;
 	}
-	else if ( weaponLimb->sprite == items[CLAYMORE_SWORD].index 
+	else if ( samHeld() == items[CLAYMORE_SWORD].index 
 		|| weaponLimb->sprite == items[SILVER_SWORD].index )
 	{
 		weaponLimb->focalz -= 0.5;
@@ -25092,8 +25053,8 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
 	// S.A.M scripting hooks: player.on_effect_applied / player.on_effect_removed (the explicit
 	// setEffect path). Host-only, players only. The samWasActive guard means these fire only on
 	// a genuine transition, not a refresh or a no-op clear. (Deliberately no on_effect_refreshed
-	// event: vanilla sustained sources re-apply effects periodically — e.g. a telepathy blindfold
-	// every 45 ticks — so it would be noise; a mod that needs to watch a refresh/stack should
+	// event: vanilla sustained sources re-apply effects periodically -- e.g. a telepathy blindfold
+	// every 45 ticks -- so it would be noise; a mod that needs to watch a refresh/stack should
 	// poll sam_get_effect_strength / sam_get_effect_duration in on_tick instead.) The applied
 	// event now carries strength too. Timer-expiry removals are emitted from Entity::effectTimes.
 	if ( player >= 0 && multiplayer != CLIENT && effectStrength > 0 && !samWasActive )
@@ -27138,8 +27099,8 @@ bool Entity::monsterHasSpellbook(int spellbookType)
 void Entity::playerStatIncrease(int playerClass, int chosenStats[3])
 {
 	// S.A.M FIX: classStatGrowth is a std::vector sized to the vanilla classes
-	// only. A custom/S.A.M class id (>= SAM_CLASS_ID_BASE = 1000) — or any id
-	// outside the table — indexes it OUT OF BOUNDS and copy-constructs a garbage
+	// only. A custom/S.A.M class id (>= SAM_CLASS_ID_BASE = 1000) -- or any id
+	// outside the table -- indexes it OUT OF BOUNDS and copy-constructs a garbage
 	// vector header, throwing std::length_error ("vector too long") during
 	// level-up (e.g. the /levelup console command on a S.A.M class). Guard the
 	// lookup; for S.A.M classes derive stat weights from the class's declared
@@ -27827,20 +27788,20 @@ int Entity::getHealringFromEquipment(Entity* my, Stat& myStats, bool isPlayer)
 		cursedItemIsBuff = shouldInvertEquipmentBeatitude(&myStats);
 	}
 
-	if ( myStats.ring != nullptr )
+	for ( const Item* ring : SAMCarry::rings(&myStats) ) // S.A.M: extra rings too
 	{
-		if ( myStats.ring->type == RING_REGENERATION )
+		if ( ring->type == RING_REGENERATION )
 		{
-			if ( myStats.ring->beatitude >= 0 || cursedItemIsBuff )
+			if ( ring->beatitude >= 0 || cursedItemIsBuff )
 			{
 				healring++;
 				if ( cursedItemIsBuff )
 				{
-					healring += std::min(static_cast<int>(abs(myStats.ring->beatitude)), 1);
+					healring += std::min(static_cast<int>(abs(ring->beatitude)), 1);
 				}
 				else
 				{
-					healring += std::min(static_cast<int>(myStats.ring->beatitude), 1);
+					healring += std::min(static_cast<int>(ring->beatitude), 1);
 				}
 			}
 			else
@@ -28154,7 +28115,7 @@ int getBaseManaRegen(Entity* my, Stat& myStats, bool excludeItemsEffectsBonus)
 		regenPerMinute += perMinModifier;
 
 		// S.A.M scripting hook: a custom class can tune its own mana regen from its JSON
-		// "mp_regen" block — a flat base, per-stat scaling, and a final multiplier. This
+		// "mp_regen" block -- a flat base, per-stat scaling, and a final multiplier. This
 		// is the only way to make INT drive mana regen: statRegenMP above pins INT at 0.0
 		// and the loop skips any stat scored 0.0, so vanilla INT contributes nothing.
 		if ( client_classes[player] >= SAM_CLASS_ID_BASE )
@@ -28202,7 +28163,7 @@ void Entity::setRangedProjectileAttack(Entity& marksman, Stat& myStats, int opti
 		//	//this->arrowPoisonTime = 540;    // 9 seconds of poison
 		//}
 
-		if ( myStats.weapon->type != SLING )
+		if ( samAttackLike(myStats.weapon->type) != SLING )
 		{
 			// get armor pierce chance.
 			int statChance = std::min(std::max(marksman.getPER(), 0), 50); // 0 to 50 value.
@@ -28210,7 +28171,7 @@ void Entity::setRangedProjectileAttack(Entity& marksman, Stat& myStats, int opti
 			{
 				statChance = std::min(std::max(marksman.getPER() / 2, 0), 50);
 			}
-			if ( myStats.weapon->type == HEAVY_CROSSBOW )
+			if ( samAttackLike(myStats.weapon->type) == HEAVY_CROSSBOW )
 			{
 				statChance += 50;
 			}
@@ -28361,6 +28322,7 @@ void Entity::setRangedProjectileAttack(Entity& marksman, Stat& myStats, int opti
 
 bool Entity::setArrowProjectileProperties(int weaponType)
 {
+	weaponType = samAttackLike(weaponType); // S.A.M
 	if ( weaponType == WOODEN_SHIELD )
 	{
 		return false;
@@ -29180,7 +29142,7 @@ real_t Entity::yawDifferenceFromEntity(Entity* entity)
 	return 0.f;
 }
 
-Entity* summonChest(long x, long y)
+Entity* summonChest(long x, long y, bool samEmpty)
 {
 	Entity* entity = newEntity(21, 1, map.entities, nullptr); //Chest entity.
 	if ( !entity )
@@ -29319,6 +29281,12 @@ Entity* summonChest(long x, long y)
 	tempNode->element = nullptr;
 	tempNode->deconstructor = &emptyDeconstructor;
 
+	if ( samEmpty ) // S.A.M: its own list, with nothing drawn and no fill events
+	{
+		tempNode->element = calloc(1, sizeof(list_t));
+		tempNode->deconstructor = &listDeconstructor;
+		return entity;
+	}
 	createChestInventory(entity, entity->chestType);
 
 	return entity;
@@ -29380,9 +29348,9 @@ int Entity::getMagicResistance(Stat* myStats)
 				}
 			}
 		}
-		if ( myStats->ring )
+		for ( const Item* ring : SAMCarry::rings(myStats) ) // S.A.M: extra rings too
 		{
-			if ( myStats->ring->type == RING_MAGICRESISTANCE )
+			if ( ring->type == RING_MAGICRESISTANCE )
 			{
 				resistance += 1;
 			}

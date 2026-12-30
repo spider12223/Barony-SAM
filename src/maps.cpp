@@ -32,8 +32,6 @@
 #include "mod_tools.hpp"
 #include "menu.hpp"
 #include "ui/MainMenu.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp"
 #include "sam_loot.hpp"       // S.A.M: the "floor" roll context and the weighted category draw
 
 int startfloor = 0;

@@ -17,8 +17,9 @@
 #include "sam_item_data.hpp" // S.A.M: one item a mod customised
 #include "sam_item_box.hpp" // S.A.M: the box such an item gets
 #include "sam_pick.hpp" // S.A.M: sam_pick_item, ui.on_item_drop
+#include "sam_carry.hpp" // S.A.M: a mod's rows under the backpack
 #include "sam_mp_input.hpp" // S.A.M: a mod's own entry in the item menu
-#include "sam_items.hpp" // S.A.M custom item registry — getIconPath for custom inventory icons
+#include "sam_items.hpp" // S.A.M custom item registry -- getIconPath for custom inventory icons
 #include "../shops.hpp"
 #include "../engine/audio/sound.hpp"
 #include "../net.hpp"
@@ -4267,7 +4268,14 @@ void releaseItem(const int player)
 				}
 				else
 				{
-					if ( bPaperDollItem )
+					if ( !SAMMpInput::playerMayDrop(player, selectedItem) ) // S.A.M: a mod refused, so it goes back to its slot
+					{
+						playSoundPlayer(player, 90, 64);
+						selectedItem = nullptr;
+						inputs.getUIInteraction(player)->selectedItemFromChest = 0;
+						toggleclick = false;
+					}
+					else if ( bPaperDollItem )
 					{
 						bool unequipped = executeItemMenuOption0ForPaperDoll(player, selectedItem, true); // unequip item
 						if ( !unequipped )
@@ -5089,7 +5097,7 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
         }
         else if ( (int)item->type >= 0 && (size_t)item->type < ItemTooltips.tmpItems.size() )
         {
-            // S.A.M: guarded — custom items (type >= NUMITEMS) aren't in tmpItems, so we
+            // S.A.M: guarded -- custom items (type >= NUMITEMS) aren't in tmpItems, so we
             // skip these width-key lookups (they keep their defaults) instead of an OOB read.
             const std::string& internalName = ItemTooltips.tmpItems[item->type].internalName;
             if ( itemTooltip.minWidths.find(internalName) != itemTooltip.minWidths.end() )
@@ -6455,7 +6463,7 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
             
             txtDescription->setSize(SDL_Rect{ padx * 2, _pady /*pady + tmpx*/, frameDescPos.w, frameDescPos.h - pady });
             
-            if ( tooltipType == "tooltip_spell_item" || tooltipType == "tooltip_whip" )
+            if ( tooltipType == "tooltip_spell_item" || tooltipType.find("tooltip_whip") == 0 )
             {
                 txtDescription->reflowTextToFit(1);
             }
@@ -7916,6 +7924,7 @@ void Player::Inventory_t::resizeAndPositionInventoryElements()
 
 	invSlotsFrame->setSize(invSlotsPos);
 	dollSlotsFrame->setSize(dollSlotsPos);
+	backpackSlotsPos.h = 8 + std::max(2, getSizeY() - DEFAULT_INVENTORY_SIZEY) * getSlotSize(); // S.A.M: the cloak has 2 rows, a mod up to 5
 	backpackSlotsFrame->setSize(backpackSlotsPos);
 
 	auto characterPreview = playerInventoryFrames[player.playernum].characterPreview;
@@ -7938,6 +7947,7 @@ void Player::Inventory_t::resizeAndPositionInventoryElements()
 	{
 		backpackFrame->setDisabled(false);
 		backpackSlotsFrame->setDisabled(false);
+		SAMCarry::drawBag(*backpackFrame, getSizeY() - DEFAULT_INVENTORY_SIZEY);
 	}
 	auto backpackFramePos = backpackFrame->getSize();
 	if ( bCompactView )
@@ -9188,7 +9198,7 @@ void Player::Inventory_t::updateInventory()
 				{
 					continue;
 				}
-				if ( !isSpell && y >= DEFAULT_INVENTORY_SIZEY && (getSizeY() <= DEFAULT_INVENTORY_SIZEY) )
+				if ( !isSpell && y >= getSizeY() )
 				{
 					// backpack slots but invisible, skip em.
 					continue;
@@ -10605,7 +10615,12 @@ void Player::Inventory_t::updateInventory()
 					{
 						if ( guiAllowDropItems(item) )
 						{
-							if ( players[player]->paperDoll.isItemOnDoll(*item) )
+							if ( !players[player]->paperDoll.isItemOnDoll(*item) && !SAMMpInput::playerMayDrop(player, item) ) // S.A.M: a mod refused
+							{
+								playSoundPlayer(player, 90, 64);
+								Input::inputs[player].consumeBinaryToggle("MenuLeftClick");
+							}
+							else if ( players[player]->paperDoll.isItemOnDoll(*item) )
 							{
 								// need to unequip
 								players[player]->inventoryUI.activateItemContextMenuOption(item, ItemContextMenuPrompts::PROMPT_UNEQUIP_FOR_DROP);
@@ -12312,6 +12327,7 @@ bool Player::Inventory_t::moveItemToFreeInventorySlot(Item* item)
 				setSizeY(DEFAULT_INVENTORY_SIZEY + getPlayerBackpackBonusSizeY());
 			}
 		}
+		if ( SAMCarry::rows(player.playernum) ) { setSizeY(getPlayerItemInventoryY()); } // S.A.M
 
 		int x = 0;
 		int y = 0;

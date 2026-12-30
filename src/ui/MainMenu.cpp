@@ -12182,7 +12182,7 @@ bind_failed:
 	        client_classes[player] = (int)SDLNet_Read32(&net_packet->data[37]);
 	        stats[player]->sex = static_cast<sex_t>((int)SDLNet_Read32(&net_packet->data[41]));
 	        Uint32 raceAndAppearance = SDLNet_Read32(&net_packet->data[45]);
-	        // S.A.M: clamp — this is a raw network byte and nothing validated it. An
+	        // S.A.M: clamp -- this is a raw network byte and nothing validated it. An
 	        // out-of-range value walks playerHeadSprite's arithmetic off the end of the
 	        // appearance blocks and renders an arbitrary unrelated model as someone's head.
 	        stats[player]->stat_appearance = std::min<Uint32>((Uint32)((raceAndAppearance & 0xFF00) >> 8), (Uint32)(NUMAPPEARANCES - 1));
@@ -12312,7 +12312,7 @@ bind_failed:
 		// Guard the packet length before reading data[4]; sendFingerprint() then
 		// bounds-checks the slot itself. The slot is client-supplied, but the payload
 		// is the host's own (identical-for-all-clients) fingerprint, so a mis-targeted
-		// request only sends a benign, receiver-deduped packet — no OOB, no info leak.
+		// request only sends a benign, receiver-deduped packet -- no OOB, no info leak.
 		{ 'SAMF', []() {
 			if ( net_packet->len < 5 ) { return; }
 			// Six bytes means "I got it and I am running S.A.M", five means "please re-send".
@@ -12602,13 +12602,13 @@ bind_failed:
 		    client_disconnected[player] = false;
 		    // S.A.M: prefer the 32-bit class in the appended tail. data[5] is a single byte,
 		    // so it truncates every custom class id (>= 1000) down to garbage. A host on an
-		    // older build sends the short packet and we fall back to the byte — broken the
+		    // older build sends the short packet and we fall back to the byte -- broken the
 		    // same way it always was, rather than reading past the end.
 		    client_classes[player] = ( net_packet->len >= 45 )
 		        ? (int)SDLNet_Read32(&net_packet->data[41])
 		        : (int)net_packet->data[5];
 		    stats[player]->sex = static_cast<sex_t>(net_packet->data[6]);
-		    // S.A.M: clamp — raw network byte, never validated (see the JOIN note above).
+		    // S.A.M: clamp -- raw network byte, never validated (see the JOIN note above).
 		    stats[player]->stat_appearance = std::min<Uint32>((Uint32)net_packet->data[7], (Uint32)(NUMAPPEARANCES - 1));
 		    stats[player]->playerRace = net_packet->data[8];
 		    stringCopy(stats[player]->name, (char*)(&net_packet->data[9]), sizeof(Stat::name), 32);
@@ -12649,7 +12649,7 @@ bind_failed:
                 client_classes[player] = (int)SDLNet_Read32(&net_packet->data[37]);
                 stats[player]->sex = static_cast<sex_t>((int)SDLNet_Read32(&net_packet->data[41]));
                 Uint32 raceAndAppearance = SDLNet_Read32(&net_packet->data[45]);
-                // S.A.M: clamp — raw network byte, never validated.
+                // S.A.M: clamp -- raw network byte, never validated.
                 stats[player]->stat_appearance = std::min<Uint32>((Uint32)((raceAndAppearance & 0xFF00) >> 8), (Uint32)(NUMAPPEARANCES - 1));
                 stats[player]->playerRace = (raceAndAppearance & 0xFF);
                 // S.A.M: prefer the appended stable race key; see the host handler above.
@@ -12740,7 +12740,7 @@ bind_failed:
 
 		// S.A.M Framework: the host's mod fingerprint ("namespace@version;..."),
 		// chunked like CSCN. Compare against our own mod list and WARN on
-		// mismatch — never block; the player decides whether to stay.
+		// mismatch -- never block; the player decides whether to stay.
 		{ 'SAMF', []() {
 			if ( !SAMSync::receiveFingerprint((const char*)&net_packet->data[4], (int)net_packet->len - 4) )
 			{
@@ -12752,7 +12752,7 @@ bind_failed:
 			SAMLobby::hostShownSam(); // the host runs S.A.M: now the lobby hello may go
 			if ( !SAMSync::hasMismatch() )
 			{
-				return; // fingerprints match — logged, nothing to show
+				return; // fingerprints match -- logged, nothing to show
 			}
 			// cap the prompt at a few issues; the full list is in sam_log.txt
 			std::string text = "S.A.M mod mismatch with host!\n\n";
@@ -13066,7 +13066,7 @@ bind_failed:
 								: (int)net_packet->data[8 + c * chunk_size + 2];
 						}
 						stats[c]->sex = static_cast<sex_t>(net_packet->data[8 + c * chunk_size + 3]); // sex
-						// S.A.M: clamp — raw network byte, never validated.
+						// S.A.M: clamp -- raw network byte, never validated.
 						stats[c]->stat_appearance = std::min<Uint32>((Uint32)net_packet->data[8 + c * chunk_size + 4], (Uint32)(NUMAPPEARANCES - 1)); // appearance
 						stats[c]->playerRace = net_packet->data[8 + c * chunk_size + 5]; // player race
 						// S.A.M: and prefer the stable race key from the tail that sits behind
@@ -14070,7 +14070,7 @@ failed:
 
 	// S.A.M #50: the random-class pool as IDS, so a custom class (id >= SAM_CLASS_ID_BASE) can
 	// be rolled. The vanilla half is built in the SAME order/count as reducedClassList(), then
-	// custom classes are appended — so with no mod loaded (SAMClasses::count()==0) the pool and
+	// custom classes are appended -- so with no mod loaded (SAMClasses::count()==0) the pool and
 	// the RNG draw are byte-identical to before. Returns ids, not names, which is what avoids
 	// the classes_in_order[] out-of-bounds when a custom id gets picked.
 	std::vector<int> reducedClassIdList(int index) {
@@ -17699,7 +17699,7 @@ failed:
 
 		// S.A.M: custom classes are appended as extra icon buttons after the vanilla
 		// grid (see the SAMClasses loop below), so the scroll area must be tall enough
-		// to reach them. Include SAMClasses::count() in the row math — otherwise custom
+		// to reach them. Include SAMClasses::count() in the row math -- otherwise custom
 		// classes on any row past the vanilla grid get clipped out of the scroll region.
 		const int sam_total_classes = num_classes + (int)SAMClasses::count();
 		const int height = std::max(254, 6 + 54 * (int)(sam_total_classes / 4 + ((sam_total_classes % 4) ? 1 : 0)));
@@ -17831,7 +17831,7 @@ failed:
                 auto subframe = frame->findFrame("subframe"); assert(subframe);
                 // The selected button's name is the class-id STRING for a custom class, else the
                 // classes_in_order[] name. NEVER index classes_in_order[] with a raw custom id
-                // (>= 1000) — that array is [num_classes], so it would read out of bounds (crash).
+                // (>= 1000) -- that array is [num_classes], so it would read out of bounds (crash).
                 const char* sel_name = "";
                 if (client_classes[index] >= SAM_CLASS_ID_BASE) {
                     const SAMClassDef* samdef = SAMClasses::getClass(client_classes[index]);
@@ -17857,7 +17857,7 @@ failed:
 		const int current_class = std::min(std::max(0, client_classes[index]), num_classes - 1);
 		auto current_class_name = classes_in_order[current_class];
 		// S.A.M: when a custom class (id >= 1000) is selected, no vanilla button
-		// should highlight — its name matches none of classes_in_order.
+		// should highlight -- its name matches none of classes_in_order.
 		if ( client_classes[index] >= SAM_CLASS_ID_BASE ) { current_class_name = ""; }
 
         bool selected_button = false;
@@ -18156,7 +18156,7 @@ failed:
 			// at load time in sam_classes.cpp); otherwise the placeholder icon.
 			// The leading '*' selects nearest-neighbour filtering to match the
 			// vanilla pixel-art icons. portraitPath is absolute, so Image::get's
-			// PhysFS lookup misses and it falls through to a direct IMG_Load — and
+			// PhysFS lookup misses and it falls through to a direct IMG_Load -- and
 			// if that load fails the button just draws no icon (never crashes).
 			if ( !samdef->portraitPath.empty() )
 			{
@@ -18898,7 +18898,7 @@ failed:
 			// S.A.M custom class (id >= SAM_CLASS_ID_BASE): draw its own portrait, exactly
 			// like the selection grid does (see the sambutton block above). The vanilla path
 			// below clamps client_classes to num_classes-1, so a custom id would resolve to the
-			// LAST vanilla class and show that class's icon — the "fallback icon" bug on the
+			// LAST vanilla class and show that class's icon -- the "fallback icon" bug on the
 			// character-creation summary card.
 			if ( client_classes[index] >= SAM_CLASS_ID_BASE )
 			{

@@ -33,10 +33,12 @@
 #include "sam_lua_runtime.hpp"
 #include "sam_event.hpp"      // SamEvent: one build, both runtimes
 #include "sam_effects.hpp"
-#include "sam_rules.hpp"      // S.A.M custom status effects — move-speed multiplier
-#include "sam_races.hpp"        // S.A.M custom races — host body + custom limb models
+#include "sam_rules.hpp"      // S.A.M custom status effects -- move-speed multiplier
+#include "sam_carry.hpp"
+#include "sam_forms.hpp"        // S.A.M: a player turned into a creature
+#include "sam_races.hpp"        // S.A.M custom races -- host body + custom limb models
 #include "sam_items.hpp"        // "worn_like": a mod mask with its own model sits like a vanilla one
-#include "sam_js_runtime.hpp"
+#include "sam_view.hpp"       // S.A.M: walking and aiming on the screen
 #include "sam_mp_input.hpp"   // appraisals reported to the host; ghost respawn and party-wipe events
 #include "classdescriptions.hpp"
 #include "ui/MainMenu.hpp"
@@ -244,6 +246,7 @@ void Player::Ghost_t::handleGhostMovement(const bool useRefreshRateDelta)
 					y_force *= backpedalMultiplier;    //Move backwards more slowly.
 				}
 			}
+			if ( SAMView::walks(player.playernum) ) { SAMView::walk(player.playernum, my->yaw, false, x_force, y_force); }
 		}
 
 		real_t speedFactor = *cvar_ghostSpeed;
@@ -3818,6 +3821,8 @@ void Player::PlayerMovement_t::handlePlayerCameraUpdate(bool useRefreshRateDelta
 
 	mousex_relative = inputs.getMouseFloat(playernum, Inputs::ANALOGUE_XREL);
 	mousey_relative = inputs.getMouseFloat(playernum, Inputs::ANALOGUE_YREL);
+	const bool samAims = SAMView::aims(playernum);   // S.A.M: the mouse moves a pointer
+	if ( samAims ) { mousex_relative = mousey_relative = 0.0; }
 
     const bool smoothmouse = playerSettings[multiplayer ? 0 : PLAYER_NUM].smoothmouse;
     const bool reversemouse = playerSettings[multiplayer ? 0 : PLAYER_NUM].reversemouse;
@@ -4033,6 +4038,7 @@ void Player::PlayerMovement_t::handlePlayerCameraUpdate(bool useRefreshRateDelta
 	{
 		my->pitch = -*cvar_player_cam_pitch;
 	}
+	if ( samAims ) { SAMView::aim(my, playernum); }
 
 	if ( smoothmouse )
 	{
@@ -4735,6 +4741,10 @@ void Player::PlayerMovement_t::handlePlayerMovement(bool useRefreshRateDelta)
 					}
 				}
 				x_force *= lateralMultiplier;
+				if ( SAMView::walks(PLAYER_NUM) )   // S.A.M: the keys push on the screen
+				{
+					SAMView::walk(PLAYER_NUM, my->yaw, stats[PLAYER_NUM]->getEffectActive(EFF_CONFUSED), x_force, y_force);
+				}
 			}
 		}
 
@@ -4836,7 +4846,7 @@ void Player::PlayerMovement_t::handlePlayerMovement(bool useRefreshRateDelta)
 		speedFactor *= SAMLua::getMoveSpeedMult(PLAYER_NUM);
 		// S.A.M custom status effects: multiply by any active effect's move_speed_mult (dead
 		// when no mod registers an effect). Applied here, not in getSpeedFactor(), for the same
-		// reason as the script multiplier above — it scales movement only, not the UI numbers.
+		// reason as the script multiplier above -- it scales movement only, not the UI numbers.
 		if ( SAMEffects::any() && stats[PLAYER_NUM] ) { speedFactor *= SAMEffects::speedMult(stats[PLAYER_NUM]); }
 		// S.A.M: general move-speed modifiers, beside the custom-effect one and for the same
 		// reason -- movement only, never the UI numbers.
@@ -4882,7 +4892,7 @@ void Player::PlayerMovement_t::handlePlayerMovement(bool useRefreshRateDelta)
 	// Vanilla caps a player's per-frame velocity magnitude at 5.0 so you can't move far
 	// enough in one frame to skip collision and clip through a wall. S.A.M: a script-boosted
 	// player (sam_set/add_move_speed > 1) may exceed that so a high multiplier actually
-	// translates to speed, but only up to a tunnel-safe 7.0 — still well under the 16-unit
+	// translates to speed, but only up to a tunnel-safe 7.0 -- still well under the 16-unit
 	// wall thickness clipMove tests against. Normal play, dash and knockback keep the 5.0 cap.
 	real_t magnitudeMax = 5.0;
 	// A SPEED stat modifier (sam_add_stat_modifier) earns the same headroom, so a mod's x2 is
@@ -7401,6 +7411,8 @@ void actPlayer(Entity* my)
 	{
 		stats[PLAYER_NUM]->type = HUMAN;
 	}
+
+	if ( multiplayer != CLIENT && !intro ) { SAMForms::watch(PLAYER_NUM); SAMCarry::watch(PLAYER_NUM); } // S.A.M: player.on_form_changed, extra rings
 
 	if ( stats[PLAYER_NUM]->type == RAT || stats[PLAYER_NUM]->type == SPIDER )
 	{
@@ -10646,7 +10658,12 @@ void actPlayer(Entity* my)
 						{
 							foundTinkeringKit = true;
 						}
-						if ( foundTinkeringKit && (players[PLAYER_NUM]->isLocalPlayer()) )
+						if ( !SAMMpInput::playerMayUse(PLAYER_NUM, selectedEntity[PLAYER_NUM]) ) // S.A.M: a mod refused
+						{
+							selectedEntity[PLAYER_NUM] = nullptr;
+							inrange[PLAYER_NUM] = false;
+						}
+						else if ( foundTinkeringKit && (players[PLAYER_NUM]->isLocalPlayer()) )
 						{
 							selectedEntity[PLAYER_NUM]->itemAutoSalvageByPlayer = static_cast<Sint32>(players[PLAYER_NUM]->entity->getUID());
 						}
@@ -11118,14 +11135,14 @@ void actPlayer(Entity* my)
 			if ( samRaceHead >= 0 ) { my->sprite = samRaceHead; }
 		}
 
-		// S.A.M: a class can force its own head. This must be re-applied every frame —
+		// S.A.M: a class can force its own head. This must be re-applied every frame --
 		// the line above unconditionally recomputes the head from race/sex/appearance, so
 		// setting it once at spawn would be stomped within a tick. It sits here, right
 		// after the vanilla assignment, because this is the one limb the engine never
 		// gates behind an equipment check, which is why the head (and only the head) can
 		// be reliably forced. -1 means "this class doesn't dress this race" -> untouched.
 		// S.A.M forced look. A whole-body model (e.g. a jet) is drawn as my->sprite (with
-		// every limb hidden below) and applies EVERYWHERE — including the character-creation
+		// every limb hidden below) and applies EVERYWHERE -- including the character-creation
 		// preview (intro), so you see the jet on the class-select screen. A forced HEAD stays
 		// in-game only (!intro), matching prior behaviour.
 		{
@@ -11136,7 +11153,7 @@ void actPlayer(Entity* my)
 				const int samBody = SAMClasses::bodyModelFor(client_classes[PLAYER_NUM]);
 				if ( samBody >= 0 )
 				{
-					my->sprite = samBody;   // whole-body model — previews too
+					my->sprite = samBody;   // whole-body model -- previews too
 				}
 				else if ( !intro )
 				{
@@ -11278,21 +11295,13 @@ void actPlayer(Entity* my)
 						// killer / killer_uid / killer_monster are already populated on the Stat.
 						if ( PLAYER_NUM >= 0 && multiplayer != CLIENT )
 						{
-							SAMLua::Event ev;
+							SamEvent ev;
 							ev.setName("player.on_death").i("player", PLAYER_NUM)
 								.i("killer_type", (long long)stats[PLAYER_NUM]->killer)
 								.i("killer_uid", (long long)stats[PLAYER_NUM]->killer_uid)
 								.i("killer_monster", (long long)stats[PLAYER_NUM]->killer_monster)
 								.s("obituary", stats[PLAYER_NUM]->obituary);
-							SAMLua::dispatchEvent(ev);
-
-							SAMJs::Event jsev;
-							jsev.setName("player.on_death").i("player", PLAYER_NUM)
-								.i("killer_type", (long long)stats[PLAYER_NUM]->killer)
-								.i("killer_uid", (long long)stats[PLAYER_NUM]->killer_uid)
-								.i("killer_monster", (long long)stats[PLAYER_NUM]->killer_monster)
-								.s("obituary", stats[PLAYER_NUM]->obituary);
-							SAMJs::dispatchEvent(jsev);
+							ev.fire();
 
 							// S.A.M scripting hook: fire game.on_game_end only on a full party wipe (loss).
 							// ONCE per run: this runs in every player's death procedure, so two players
@@ -13892,7 +13901,8 @@ void actPlayer(Entity* my)
 				}
 				my->handleHumanoidWeaponLimb(entity, weaponarm);
 
-				if ( entity->sprite >= items[STEEL_FLAIL].index && entity->sprite <= items[STEEL_FLAIL].index + 2 )
+				if ( SAMItems::likeModel(entity->sprite, false) >= items[STEEL_FLAIL].index
+					&& SAMItems::likeModel(entity->sprite, false) <= items[STEEL_FLAIL].index + 2 )
 				{
 					// slight GENIUS flag fix for clipping into camera
 					entity->sizex = 5;
@@ -15279,7 +15289,7 @@ void actPlayer(Entity* my)
 				}
 			}
 
-			// S.A.M whole-body class (jet): only my->sprite draws — hide every limb. Last
+			// S.A.M whole-body class (jet): only my->sprite draws -- hide every limb. Last
 			// statement in the loop body, so it overrides the vanilla limb + equipment
 			// assignment above.
 			if ( samBodyClass )
@@ -15954,7 +15964,7 @@ Monster getMonsterFromPlayerRace(int playerRace)
 		default:
 			// S.A.M custom races (ids 200-255) ride an existing monster body. The
 			// registry is empty in vanilla, so a non-SAM id or a race with no mod
-			// loaded returns HUMAN — identical to the old default (graceful degrade).
+			// loaded returns HUMAN -- identical to the old default (graceful degrade).
 			if ( playerRace >= SAM_RACE_ID_BASE )
 			{
 				return static_cast<Monster>(SAMRaces::hostMonsterForRace(playerRace));

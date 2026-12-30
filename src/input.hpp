@@ -35,6 +35,7 @@ public:
 		float analog = 0.f; // input power [0.0 - 1.0]
 		bool binary = false; // input is "active" (ie button is pressed or not)
 		bool consumed = false; // input is "consumed" (ie it has been used for an action)
+		bool samRaw = false; // S.A.M: what binary was before a mod kept the action from the game (sam_block_input)
 		Uint32 heldTicks = 0; // tick when the binding was first activated
 
 		//! bind type
@@ -117,6 +118,9 @@ public:
 	//! @param binding the binding to query
 	//! @return the bool value (false = not pressed, true = pressed)
 	bool binary(const char* binding) const;
+
+	//! S.A.M: the same, for scripts: an action a mod keeps from the game is still seen here
+	bool samRaw(const char* binding) const;
 
 	//! gets the binary value of a particular input binding, if it's not been consumed
 	//! releasing the input and retriggering it "unconsumes"

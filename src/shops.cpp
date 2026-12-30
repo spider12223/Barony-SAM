@@ -21,8 +21,8 @@
 #include "scores.hpp"
 #include "prng.hpp"
 #include "mod_tools.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp"
+#include "sam_event.hpp" // S.A.M scripting hooks
+#include "sam_mp_input.hpp"
 
 list_t* shopInv[MAXPLAYERS] = { nullptr };
 Uint32 shopkeeper[MAXPLAYERS] = { 0 };
@@ -186,17 +186,11 @@ void startTradingServer(Entity* entity, int player)
 
 	if ( player >= 0 && multiplayer != CLIENT )
 	{
-		SAMLua::Event ev;
+		SamEvent ev;
 		ev.setName("player.on_shop_entered");
 		ev.i("player", (long long)player);
 		ev.i("shopkeeper_uid", (long long)entity->getUID());
-		SAMLua::dispatchEvent(ev);
-
-		SAMJs::Event jsev;
-		jsev.setName("player.on_shop_entered");
-		jsev.i("player", (long long)player);
-		jsev.i("shopkeeper_uid", (long long)entity->getUID());
-		SAMJs::dispatchEvent(jsev);
+		ev.fire();
 	}
 
 	messagePlayer(player, MESSAGE_HINT, Language::get(1122), stats->name);
@@ -223,6 +217,10 @@ bool buyItemFromShop(const int player, Item* item, bool& bOutConsumedEntireStack
 		shopspeech[player] = Language::get(4252 + local_rng.rand() % 3);
 		shoptimer[player] = ticks - 1;
 		playSound(90, 64);
+	}
+	else if ( stats[player]->GOLD >= item->buyValue(player) && !SAMMpInput::playerMayTrade(player, item, true) )
+	{
+		playSound(90, 64); // S.A.M: a mod refused. It says why itself
 	}
 	else if ( stats[player]->GOLD >= item->buyValue(player) )
 	{
@@ -277,19 +275,12 @@ bool buyItemFromShop(const int player, Item* item, bool& bOutConsumedEntireStack
 		if ( multiplayer != CLIENT )
 		{
 			{
-				SAMLua::Event ev;
+				SamEvent ev;
 				ev.setName("player.on_item_bought");
 				ev.i("player", (long long)player);
 				ev.i("item_type", (long long)item->type);
 				ev.i("gold_spent", (long long)item->buyValue(player));
-				SAMLua::dispatchEvent(ev);
-
-				SAMJs::Event jsev;
-				jsev.setName("player.on_item_bought");
-				jsev.i("player", (long long)player);
-				jsev.i("item_type", (long long)item->type);
-				jsev.i("gold_spent", (long long)item->buyValue(player));
-				SAMJs::dispatchEvent(jsev);
+				ev.fire();
 			}
 
 			if (entity)
@@ -590,6 +581,12 @@ bool sellItemToShop(const int player, Item* item)
 		return false;
 	}
 
+	if ( !SAMMpInput::playerMayTrade(player, item, false) ) // S.A.M: a mod refused. It says why itself
+	{
+		playSound(90, 64);
+		return false;
+	}
+
 	if ( ((item->beatitude < 0 && !shouldInvertEquipmentBeatitude(stats[player]))
 		|| (item->beatitude > 0 && shouldInvertEquipmentBeatitude(stats[player])))
 		&& itemIsEquipped(item, player) )
@@ -693,19 +690,12 @@ bool sellItemToShop(const int player, Item* item)
 
 	if ( player >= 0 && multiplayer != CLIENT )
 	{
-		SAMLua::Event ev;
+		SamEvent ev;
 		ev.setName("player.on_item_sold");
 		ev.i("player", (long long)player);
 		ev.i("item_type", (long long)item->type);
 		ev.i("gold_received", (long long)item->sellValue(player));
-		SAMLua::dispatchEvent(ev);
-
-		SAMJs::Event jsev;
-		jsev.setName("player.on_item_sold");
-		jsev.i("player", (long long)player);
-		jsev.i("item_type", (long long)item->type);
-		jsev.i("gold_received", (long long)item->sellValue(player));
-		SAMJs::dispatchEvent(jsev);
+		ev.fire();
 	}
 
 	if ( players[player]->isLocalPlayer() )

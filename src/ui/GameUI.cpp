@@ -9,6 +9,7 @@
 #include "sam_mp_input.hpp" // S.A.M: a mod's own entry in the item menu
 #include "sam_item_data.hpp" // S.A.M: one item a mod customised
 #include "sam_pick.hpp" // S.A.M: sam_pick_item greys what does not fit
+#include "sam_carry.hpp" // S.A.M: a mod's rows under the backpack, extra rings
 #include "sam_hud.hpp"    // S.A.M: a mod picture riding on a follower's ally bar
 #include "MainMenu.hpp"
 #include "Frame.hpp"
@@ -8991,8 +8992,8 @@ void StatusEffectQueue_t::updateAllQueuedEffects()
 			{
 				miscEffects[kEffectResistPoison] = true;
 			}
-			if ( stats[player]->ring && stats[player]->ring->type == RING_SLOWDIGESTION
-				&& (stats[player]->ring->beatitude >= 0 || cursedItemIsBuff) )
+			const Item* slowDigestion = SAMCarry::ring(stats[player], RING_SLOWDIGESTION);
+			if ( slowDigestion && (slowDigestion->beatitude >= 0 || cursedItemIsBuff) )
 			{
 				if ( (svFlags & SV_FLAG_HUNGER) )
 				{
@@ -9008,15 +9009,15 @@ void StatusEffectQueue_t::updateAllQueuedEffects()
 			{
 				miscEffects[kEffectWaterBreathing] = true;
 			}
-			if ( stats[player]->ring && stats[player]->ring->type == RING_WARNING )
+			if ( SAMCarry::ring(stats[player], RING_WARNING) )
 			{
 				miscEffects[kEffectWarning] = true;
 			}
-			if ( stats[player]->ring && stats[player]->ring->type == RING_CONFLICT )
+			if ( SAMCarry::ring(stats[player], RING_CONFLICT) )
 			{
 				miscEffects[kEffectConflict] = true;
 			}
-			if ( (stats[player]->ring && stats[player]->ring->type == RING_STRENGTH)
+			if ( SAMCarry::ring(stats[player], RING_STRENGTH)
 				|| (stats[player]->gloves && stats[player]->gloves->type == GAUNTLETS_STRENGTH)
 				|| stats[player]->getEffectActive(EFF_GREATER_MIGHT)
 				|| stats[player]->getEffectActive(EFF_POTION_STR) )
@@ -9669,7 +9670,7 @@ void StatusEffectQueue_t::updateAllQueuedEffects()
 		else if ( q.effect == kEffectPush )
 		{
 			q.lowDuration = false;
-			if ( !((stats[player]->ring && stats[player]->ring->type == RING_STRENGTH)
+			if ( !(SAMCarry::ring(stats[player], RING_STRENGTH)
 				|| (stats[player]->gloves && stats[player]->gloves->type == GAUNTLETS_STRENGTH)) )
 			{
 				bool lowDuration = stats[player]->EFFECTS_TIMERS[EFF_POTION_STR] > 0 &&
@@ -28408,7 +28409,7 @@ void createPlayerInventory(const int player)
 			if ( x == players[player]->inventoryUI.getSizeX() - 1 ) { currentSlotPos.x += 4; }
 
 			for ( int y = players[player]->inventoryUI.DEFAULT_INVENTORY_SIZEY;
-				y < players[player]->inventoryUI.DEFAULT_INVENTORY_SIZEY + players[player]->inventoryUI.getPlayerBackpackBonusSizeY(); ++y )
+				y < players[player]->inventoryUI.DEFAULT_INVENTORY_SIZEY + SAMCarry::MAX_ROWS; ++y ) // S.A.M: the ones past getSizeY() stay hidden
 			{
 				currentSlotPos.y = backpackBaseSlotOffsetY + ((y - players[player]->inventoryUI.DEFAULT_INVENTORY_SIZEY) * inventorySlotSize);
 
@@ -29383,6 +29384,11 @@ void Player::Inventory_t::activateItemContextMenuOption(Item* item, ItemContextM
 	}
 	else if ( prompt == PROMPT_DROP )
 	{
+		if ( !SAMMpInput::playerMayDrop(player, item) ) // S.A.M: a mod refused
+		{
+			playSoundPlayer(player, 90, 64);
+			return;
+		}
 		dropItem(item, player);
 		return;
 	}
@@ -29918,6 +29924,11 @@ void Player::Inventory_t::activateItemContextMenuOption(Item* item, ItemContextM
 		|| prompt == PROMPT_SPELL_EQUIP
 		|| prompt == PROMPT_UNEQUIP_FOR_DROP )
 	{
+		if ( prompt == PROMPT_UNEQUIP_FOR_DROP && !SAMMpInput::playerMayDrop(player, item) ) // S.A.M: it stays on
+		{
+			playSoundPlayer(player, 90, 64);
+			return;
+		}
 		if ( isItemEquippableInShieldSlot(item) && cast_animation[player].active_spellbook )
 		{
 			return; // don't try to equip shields while casting

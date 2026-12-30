@@ -21,10 +21,8 @@
 #include "magic.hpp"
 #include "../mod_tools.hpp"
 #include "../ui/GameUI.hpp"
-#include "sam_lua_runtime.hpp"
 #include "sam_event.hpp"      // SamEvent: one build, both runtimes
 #include "sam_spells.hpp" // SAM_SPELL_ID_BASE + custom spellbook/foci spell ids
-#include "sam_js_runtime.hpp"
 #include "sam_mp_input.hpp"   // player.on_spell_learned reported from the learner's own machine
 
 list_t channeledSpells[MAXPLAYERS];
@@ -1979,7 +1977,7 @@ spell_t* getSpellFromItem(const int player, Item* item, bool usePlayerInventory)
 
 	Uint32 appearance = item->appearance;
 	// Shapeshift spells encode appearance = 1000 + spellID (spellID < NUM_SPELLS). Only
-	// remap that specific range — S.A.M custom spells use ids >= 2000 (appearance >= 2000)
+	// remap that specific range -- S.A.M custom spells use ids >= 2000 (appearance >= 2000)
 	// and must resolve to their own ID, not be knocked down by 1000.
 	if ( item->type == SPELL_ITEM && item->appearance >= 1000 && item->appearance < 1000 + NUM_SPELLS )
 	{
@@ -2027,7 +2025,7 @@ int canUseShapeshiftSpellInCurrentForm(const int player, Item& item)
 		return -1;
 	}
 	// S.A.M custom spells (id >= 2000, so appearance >= 1000 + NUM_SPELLS) are NOT
-	// shapeshift spells — they're always usable regardless of form. Callers gate on
+	// shapeshift spells -- they're always usable regardless of form. Callers gate on
 	// appearance >= 1000 before calling, so return 1 ("allowed") to let the cast proceed.
 	if ( item.appearance >= 1000 + NUM_SPELLS )
 	{

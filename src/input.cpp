@@ -198,6 +198,14 @@ float Input::analog(const char* binding) const {
 	return b != bindings.end() ? (*b).second.analog : 0.f;
 }
 
+bool Input::samRaw(const char* binding) const {
+	if (multiplayer != SINGLE && player != 0) {
+		return inputs[0].samRaw(binding);
+	}
+	auto b = bindings.find(binding);
+	return !disabled && b != bindings.end() && (*b).second.samRaw;
+}
+
 bool Input::binary(const char* binding) const {
 	if (multiplayer != SINGLE && player != 0) {
 		return inputs[0].binary(binding);
@@ -922,6 +930,14 @@ void Input::update() {
 				binding.binary = true;
 				binding.analog = std::max(binding.analog, samStrength);
 			}
+		}
+		binding.samRaw = binding.binary;
+		// S.A.M: an action a mod keeps for itself (sam_block_input). What a script holds down still gets through.
+		if ( SAMScriptInput::anyBlocked() && SAMScriptInput::blocked(player, pair.first.c_str()) )
+		{
+			float samStrength = 0.f;
+			binding.binary = SAMScriptInput::heldFor(player, pair.first.c_str(), &samStrength);
+			binding.analog = samStrength;
 		}
 #endif
 		if (oldBinary != binding.binary) {

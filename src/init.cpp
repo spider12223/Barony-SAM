@@ -232,7 +232,7 @@ int initApp(char const * const title, int fullscreen)
         return 13;
     }
 
-	// S.A.M Framework — bring the logger up as early as possible, right after the
+	// S.A.M Framework -- bring the logger up as early as possible, right after the
 	// base data folders are mounted (outputdir is now the PhysFS write dir, so
 	// sam_log.txt is writable). SAM_DEBUG env var enables verbose DEBUG output.
 	SAMLogger::init(outputdir, getenv("SAM_DEBUG") != nullptr);

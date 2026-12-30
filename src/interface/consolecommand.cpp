@@ -21,14 +21,14 @@
 #include "../items.hpp"
 #include "sam_items.hpp"     // resolve custom items in /spawnitem
 #include "sam_sync.hpp"      // /sam_saveids: the fingerprint a save (and the host) records
-#include "sam_effects.hpp"   // /sam_effect test command — apply a custom status effect
-#include "sam_bodies.hpp"  // /sam_setmodel — custom creature body models
+#include "sam_effects.hpp"   // /sam_effect test command -- apply a custom status effect
+#include "sam_bodies.hpp"  // /sam_setmodel -- custom creature body models
 #include "sam_models.hpp"  // SAMModels::modelIndexForId
 #include "sam_races.hpp"     // /sam_races + /sam_setrace test commands
 #include "sam_sounds.hpp"    // /sam_sounds + /sam_playsound test commands
 #include "sam_music.hpp"
-#include "sam_loader.hpp"    // /sam_reload — re-run the mod loader without restarting
-#include "sam_classes.hpp"   // /sam_reload — re-resolve class appearance after a reload
+#include "sam_loader.hpp"    // /sam_reload -- re-run the mod loader without restarting
+#include "sam_classes.hpp"   // /sam_reload -- re-resolve class appearance after a reload
 #include "sam_mp_input.hpp"  // /kick: player.on_player_left, and tell the other clients
 #include "sam_loot.hpp"      // /sam_loot, /itemlevelcurve: the "console" roll context
 #include "sam_speed.hpp"     // /sam_gamespeed: the simulation speed (P_SPEED)
@@ -59,7 +59,7 @@ bool logCheckMainLoopTimers = false;
 bool autoLimbReload = false;
 
 // S.A.M: the /spawnitem family only searches Barony's built-in name table, which stops at
-// NUMITEMS — custom S.A.M items live at reserved slots >= SAM_ITEM_ID_BASE and never match.
+// NUMITEMS -- custom S.A.M items live at reserved slots >= SAM_ITEM_ID_BASE and never match.
 // Resolve a typed name against the registered custom items too: an exact "namespace:item"
 // id, or the item's own identified name (exact, then substring, case-insensitive). Returns
 // the slot id to spawn, or -1 if it isn't a known custom item.
@@ -815,7 +815,7 @@ namespace ConsoleCommands {
 
 	// Re-read every loaded mod's JSON + scripts from disk without restarting the game.
 	// SAMLoader::load() fully rebuilds the registry on every call, so this is the same
-	// work Mods::loadMods() does — we just repeat the S.A.M half of it, skipping the
+	// work Mods::loadMods() does -- we just repeat the S.A.M half of it, skipping the
 	// heavy engine data/model reloads that a JSON edit doesn't need. The two reapply*
 	// calls below are what init_game.cpp runs after a vanilla data reload: without them
 	// custom items lose their reserved slots + tooltips and custom effects lose their
@@ -823,7 +823,7 @@ namespace ConsoleCommands {
 	static ConsoleCommand ccmd_sam_reload("/sam_reload", "S.A.M: re-read loaded mods' JSON + scripts from disk (no restart)", []CCMD{
 		if ( Mods::mountedFilepaths.empty() )
 		{
-			messagePlayer(clientnum, MESSAGE_MISC, "S.A.M: no mods are mounted — nothing to reload.");
+			messagePlayer(clientnum, MESSAGE_MISC, "S.A.M: no mods are mounted -- nothing to reload.");
 			return;
 		}
 		if ( multiplayer != SINGLE )
@@ -845,7 +845,7 @@ namespace ConsoleCommands {
 			// content list changed at all, those ids now point at different things. Reload
 			// from the main menu, where nothing is holding an id yet.
 			messagePlayer(clientnum, MESSAGE_MISC, "S.A.M: /sam_reload only works from the main menu.");
-			messagePlayer(clientnum, MESSAGE_MISC, "S.A.M: quit to the menu first — reloading mid-game can corrupt custom items and effects.");
+			messagePlayer(clientnum, MESSAGE_MISC, "S.A.M: quit to the menu first -- reloading mid-game can corrupt custom items and effects.");
 			return;
 		}
 		if ( MainMenu::main_menu_frame && MainMenu::main_menu_frame->findFrame("settings") )
@@ -1574,7 +1574,7 @@ namespace ConsoleCommands {
 		}
 		if (c == NUMITEMS)
 		{
-			// Not a vanilla item — try the registered S.A.M custom items before giving up.
+			// Not a vanilla item -- try the registered S.A.M custom items before giving up.
 			const int samId = samResolveCustomItem(name);
 			if ( samId >= 0 )
 			{
@@ -6010,7 +6010,7 @@ namespace ConsoleCommands {
 		}
 		if ( c == NUMITEMS )
 		{
-			// Not a vanilla item — try the registered S.A.M custom items, keeping the
+			// Not a vanilla item -- try the registered S.A.M custom items, keeping the
 			// beatitude and status the player asked for.
 			const int samId = samResolveCustomItem(name);
 			if ( samId >= 0 )

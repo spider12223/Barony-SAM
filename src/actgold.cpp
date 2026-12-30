@@ -21,8 +21,7 @@
 #include "scores.hpp"
 #include "collision.hpp"
 #include "mod_tools.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp"
+#include "sam_event.hpp" // S.A.M scripting hooks
 
 /*-------------------------------------------------------------------------------
 
@@ -125,14 +124,24 @@ void actGoldBag(Entity* my)
 						messagePlayer(clientnum, MESSAGE_MISC, Language::get(6058));
 						return;
 					}
+					// S.A.M scripting hook: a mod may leave the gold lying or change how much it is
+					{
+						SamEvent ev("player.on_before_gold_collected");
+						if ( stats[i]->type == GNOME )
+						{
+							my->goldAmount += my->goldAmountBonus;
+							my->goldAmountBonus = 0;
+						}
+						ev.i("player", i).i("uid", my->getUID()).i("amount", my->goldAmount);
+						if ( !ev.fire() )
+						{
+							continue;
+						}
+						my->goldAmount = (Sint32)std::min(std::max(ev.get("amount", my->goldAmount), 0LL), 1000000LL);
+					}
 					if (players[i] && players[i]->entity)
 					{
 						playSoundEntity(players[i]->entity, 242 + local_rng.rand() % 4, 64 );
-					}
-					if ( stats[i]->type == GNOME )
-					{
-						my->goldAmount += my->goldAmountBonus;
-						my->goldAmountBonus = 0;
 					}
 					stats[i]->GOLD += my->goldAmount;
 					if ( multiplayer == SERVER && i > 0 && !players[i]->isLocalPlayer() )
@@ -184,15 +193,10 @@ void actGoldBag(Entity* my)
 					// S.A.M scripting hook: a player collected a gold pile. Host-authoritative.
 					if ( multiplayer != CLIENT )
 					{
-						SAMLua::Event ev;
+						SamEvent ev;
 						ev.setName("player.on_gold_collected").i("player", i)
 							.i("amount", my->goldAmount).i("total_gold", stats[i]->GOLD);
-						SAMLua::dispatchEvent(ev);
-
-						SAMJs::Event jsev;
-						jsev.setName("player.on_gold_collected").i("player", i)
-							.i("amount", my->goldAmount).i("total_gold", stats[i]->GOLD);
-						SAMJs::dispatchEvent(jsev);
+						ev.fire();
 					}
 
 					// remove gold entity

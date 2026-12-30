@@ -21,8 +21,7 @@
 #include "items.hpp"
 #include "prng.hpp"
 #include "mod_tools.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp" // S.A.M scripting hooks
+#include "sam_event.hpp" // S.A.M scripting hooks
 
 /*-------------------------------------------------------------------------------
 
@@ -178,15 +177,10 @@ void actDoor(Entity* my)
 							// it fires on opens only and covers both door orientations at once.
 							if ( my->doorStatus != 0 )
 							{
-								SAMLua::Event ev;
+								SamEvent ev;
 								ev.setName("world.on_door_opened").i("player", i)
 									.i("door", (long long)my->getUID()).i("status", my->doorStatus).s("type", "door");
-								SAMLua::dispatchEvent(ev);
-
-								SAMJs::Event jsev;
-								jsev.setName("world.on_door_opened").i("player", i)
-									.i("door", (long long)my->getUID()).i("status", my->doorStatus).s("type", "door");
-								SAMJs::dispatchEvent(jsev);
+								ev.fire();
 							}
 						}
 						else

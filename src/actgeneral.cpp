@@ -3136,7 +3136,7 @@ void TextSourceScript::handleTextSourceScript(Entity& src, std::string input)
 			int result = textSourceProcessScriptTag(input, "@class=", src);
 			// S.A.M: also accept a registered custom class id (>= SAM_CLASS_ID_BASE), which
 			// `result < NUMCLASSES` used to reject. The apply body below already works for
-			// them — initClass() routes custom ids to applyLoadout — and the DLC remaps are
+			// them -- initClass() routes custom ids to applyLoadout -- and the DLC remaps are
 			// all bounded at CLASS_PALADIN, so a custom id passes through them untouched.
 			if ( result != k_ScriptError && result >= CLASS_BARBARIAN
 				&& (result < NUMCLASSES

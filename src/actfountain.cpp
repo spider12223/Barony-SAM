@@ -24,8 +24,7 @@
 #include "scores.hpp"
 #include "prng.hpp"
 #include "mod_tools.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp" // S.A.M scripting hooks
+#include "sam_event.hpp" // S.A.M scripting hooks
 #include "sam_loot.hpp"       // S.A.M: world.on_fixture_loot for the goatman potion drop
 
 //Fountain functions.
@@ -650,15 +649,10 @@ void actFountain(Entity* my)
 					// actFountain returns early for CLIENT). Fires once, right before the
 					// fountain dries up. `effect` is the fountain's rolled effect type.
 					{
-						SAMLua::Event ev;
+						SamEvent ev;
 						ev.setName("world.on_fountain_used").i("player", i)
 							.i("fountain", (long long)my->getUID()).i("effect", (long long)my->skill[1]);
-						SAMLua::dispatchEvent(ev);
-
-						SAMJs::Event jsev;
-						jsev.setName("world.on_fountain_used").i("player", i)
-							.i("fountain", (long long)my->getUID()).i("effect", (long long)my->skill[1]);
-						SAMJs::dispatchEvent(jsev);
+						ev.fire();
 					}
 
 					my->skill[0] = 0; //Dry up fountain.

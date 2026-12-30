@@ -21,7 +21,7 @@
 #include "magic/magic.hpp"
 #include "net.hpp"
 #include "player.hpp"
-#include "sam_classes.hpp"   // SAM_CLASS_ID_BASE — custom class ids in save DLC validation
+#include "sam_classes.hpp"   // SAM_CLASS_ID_BASE -- custom class ids in save DLC validation
 #include "sam_world_state.hpp" // S.A.M: per-character mod state riding in additional_data
 #include "sam_party.hpp"       // S.A.M: party members waiting to come back ride with the followers
 #include "sam_saves.hpp"       // S.A.M: a mod's numbers re-matched by name when a save is read
@@ -7132,7 +7132,7 @@ int SaveGameInfo::Player::isCharacterValidFromDLC()
 	}
 	// S.A.M: a custom class (id >= SAM_CLASS_ID_BASE) is not a vanilla DLC class, so the
 	// per-class/race achievement switch below has no case for it and would fall through to
-	// `return INVALID_CHARACTER` — which is why a non-human custom character failed to load
+	// `return INVALID_CHARACTER` -- which is why a non-human custom character failed to load
 	// its save with "could not verify required DLC" (a tester's char_class 1000 loaded only
 	// after they hand-edited it to a vanilla class id). The race's own DLC pack was already
 	// required above, and a custom class carries no extra vanilla unlock, so treat it like a

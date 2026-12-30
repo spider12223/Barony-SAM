@@ -18,8 +18,7 @@
 #include "net.hpp"
 #include "collision.hpp"
 #include "player.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp" // S.A.M scripting hooks
+#include "sam_event.hpp" // S.A.M scripting hooks
 
 /*-------------------------------------------------------------------------------
 
@@ -167,17 +166,11 @@ void Entity::actTeleporter()
 					// spell teleporter (type 3) and normal pads. dest_x/dest_y are the target
 					// tile the player warped to on the same floor.
 					{
-						SAMLua::Event ev;
+						SamEvent ev;
 						ev.setName("world.on_teleport").i("player", i)
 							.i("teleporter", (long long)this->getUID()).i("type", (long long)teleporterType)
 							.i("dest_x", (long long)teleporterX).i("dest_y", (long long)teleporterY);
-						SAMLua::dispatchEvent(ev);
-
-						SAMJs::Event jsev;
-						jsev.setName("world.on_teleport").i("player", i)
-							.i("teleporter", (long long)this->getUID()).i("type", (long long)teleporterType)
-							.i("dest_x", (long long)teleporterX).i("dest_y", (long long)teleporterY);
-						SAMJs::dispatchEvent(jsev);
+						ev.fire();
 					}
 
 					return;

@@ -17,6 +17,8 @@
 #ifndef EDITOR
 #include "sam_bodies.hpp" // custom creature bodies on an invisible main entity
 #include "sam_nametags.hpp" // a mod's styled nametag over a creature
+#include "sam_view.hpp" // a flat view: what it sees, what it looks through
+#include "sam_world_images.hpp" // a mod's pictures in the world
 #endif
 #include "player.hpp"
 #include "ui/Frame.hpp"
@@ -730,6 +732,9 @@ void destroyCommonDrawResources() {
     spriteBrightShader.destroy();
     spriteUIShader.destroy();
     spriteMesh.destroy();
+#ifndef EDITOR
+    SAMWorldImages::dropTextures();
+#endif
     lineShader.destroy();
     lineMesh.destroy();
     gearShader.destroy();
@@ -2170,6 +2175,13 @@ void drawEntities3D(view_t* camera, int mode)
 			break;
 		}
 	}
+#ifndef EDITOR
+	if ( SAMView::any() && mode == REALCOLORS && currentPlayerViewport >= 0 )
+	{
+		SAMWorldImages::drawWalls(camera, currentPlayerViewport);
+		SAMView::drawOutlines(camera);   // under the bodies, which are drawn over it below
+	}
+#endif
     
     const bool ditheringDisabled = ticks - ditherDisabledTime < TICKS_PER_SECOND;
 
@@ -2210,7 +2222,16 @@ void drawEntities3D(view_t* camera, int mode)
         {
             continue;
         }
-        if ( entity->flags[GENIUS] )
+#ifndef EDITOR
+        const bool samFlat = SAMView::isFlat(camera);   // S.A.M: a camera that hangs over the player sees the body, not the hands
+        if ( samFlat && entity->flags[OVERDRAW] )
+        {
+            continue;
+        }
+#else
+        const bool samFlat = false;
+#endif
+        if ( entity->flags[GENIUS] && !samFlat )
         {
 			// genius entities are not drawn when the camera is inside their bounding box
 #ifndef EDITOR
@@ -2378,6 +2399,13 @@ void drawEntities3D(view_t* camera, int mode)
             continue;
         }
 
+#ifndef EDITOR
+		// S.A.M: a thing standing in front of the player in a flat view is looked through
+		const int samSolid = samFlat ? SAMView::fade(camera, entity, dither.value) : dither.value;
+		struct SamFaded { int& value; const int was; ~SamFaded() { value = was; } } samFaded{ dither.value, dither.value };
+		dither.value = samSolid;
+#endif
+
 		// don't draw hud weapons if we're being a telepath. they get in the way of world models
 		if (entity->flags[OVERDRAW] && currentPlayerViewport >= 0) {
 			if (stats[currentPlayerViewport]->getEffectActive(EFF_TELEPATH)) {
@@ -2435,6 +2463,7 @@ void drawEntities3D(view_t* camera, int mode)
 	{
 		for ( auto& enemybar : enemyHPDamageBarHandler[i].HPBars )
 		{
+			if ( SAMView::hudHidden(currentPlayerViewport, "enemy_bar") ) { break; }   // S.A.M: a mod draws its own
 			real_t camDist = (pow(camera->x * 16.0 - enemybar.second.worldX, 2)
 				+ pow(camera->y * 16.0 - enemybar.second.worldY, 2));
 			spritesToDraw.push_back(std::make_tuple(camDist, &enemybar, SPRITE_HPBAR));
@@ -2659,6 +2688,13 @@ void drawEntities3D(view_t* camera, int mode)
 #endif
 		}
 	}
+
+#ifndef EDITOR
+	if ( SAMWorldImages::any() && mode == REALCOLORS )
+	{
+		SAMWorldImages::draw(camera, currentPlayerViewport);
+	}
+#endif
 }
 
 /*-------------------------------------------------------------------------------
@@ -3922,6 +3958,11 @@ void getColor(Uint32 color, uint8_t* r, uint8_t* g, uint8_t* b, uint8_t* a) {
 
 bool behindCamera(const view_t& camera, real_t x, real_t y)
 {
+#ifndef EDITOR
+    if (SAMView::isFlat(&camera)) {   // S.A.M: nothing is behind a camera that looks down
+        return SAMView::offScreen(&camera, x, y);
+    }
+#endif
     const float dx = x - camera.x;
     const float dy = y - camera.y;
     const float len2 = dx*dx + dy*dy;
@@ -3986,8 +4027,16 @@ void occlusionCulling(map_t& map, view_t& camera)
         return;
     }
 
-    const int camx = std::min(std::max(0, (int)camera.x), (int)map.width - 1);
-    const int camy = std::min(std::max(0, (int)camera.y), (int)map.height - 1);
+    double fromX = camera.x, fromY = camera.y;
+#ifndef EDITOR
+    // S.A.M: a flat view shows what the player can see, from where the player stands
+    if (SAMView::seesFrom(&camera, &fromX, &fromY) == 2) {
+        memset(camera.vismap, 1, sizeof(bool) * size);
+        return;
+    }
+#endif
+    const int camx = std::min(std::max(0, (int)fromX), (int)map.width - 1);
+    const int camy = std::min(std::max(0, (int)fromY), (int)map.height - 1);
 
     // don't do culling if camera in wall
 	if (*disableInWalls) {

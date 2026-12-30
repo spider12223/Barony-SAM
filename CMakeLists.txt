@@ -320,7 +320,7 @@ else( NOT WIN32 )
 	set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} /MP /std:c++17")
 	set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} /MP /std:c++17 ")
 	# S.A.M: the vendored quickjs-ng amalgam is C11 and uses C11 atomics; MSVC needs
-	# these flags for C sources. lua54 (also C) compiles fine under C11 as well.
+	# these flags for C sources.
 	set(CMAKE_C_FLAGS_DEBUG   "${CMAKE_C_FLAGS_DEBUG} /MP /std:c11 /experimental:c11atomics")
 	set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} /MP /std:c11 /experimental:c11atomics")
 	set (CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /SUBSYSTEM:WINDOWS")
@@ -536,6 +536,14 @@ endif()
 include_directories("${CMAKE_SOURCE_DIR}/src")
 
 add_subdirectory(src)
+
+# S.A.M: Lua is built as C++, so that a script's error is an exception. As C it is a longjmp out of
+# C++ code that the compiler was told cannot fail, and the wrong cleanup then runs on the way.
+# (Here and not in src/, because a file's properties are only seen in the target's own folder.)
+set(SAM_LUA54_SOURCES ${GAME_SOURCES})
+list(FILTER SAM_LUA54_SOURCES INCLUDE REGEX "/lua54/[^/]+[.]c$")
+set_source_files_properties(${SAM_LUA54_SOURCES} PROPERTIES LANGUAGE CXX)
+
 if( WIN32 )
 	set(GAME_RESOURCE_FILE "${CMAKE_CURRENT_SOURCE_DIR}/barony.rc")
 	set(EDITOR_RESOURCE_FILE "${CMAKE_CURRENT_SOURCE_DIR}/editor.rc")

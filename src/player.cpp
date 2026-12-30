@@ -12,6 +12,8 @@
 #include "player.hpp"
 #include "sam_races.hpp"   // S.A.M custom races: declared relations on the client
 #include "sam_mp_input.hpp"
+#include "sam_carry.hpp"   // S.A.M: a mod's rows under the backpack
+#include "sam_view.hpp"    // S.A.M: using what the pointer points at
 #include "sam_travel.hpp"  // S.A.M: the label of an exit a mod made
 #include "game.hpp"
 #include "main.hpp"
@@ -3781,6 +3783,13 @@ real_t Player::WorldUI_t::tooltipInRange(Entity& tooltip)
 			}
 		}
 
+		if ( !selectInteract && SAMView::pointing(player.playernum) )
+		{
+			// S.A.M: with a pointer everything in reach can be used, and the thing nearest to it goes first
+			interactAngle = 2 * PI;
+			dist = 0.02 + SAMView::pointerDistance(player.playernum, tooltip.x, tooltip.y);
+		}
+
 		if ( (abs(tangent - playerYaw) < (interactAngle)) || (abs(tangent - playerYaw) > (2 * PI - interactAngle)) )
 		{
 			//messagePlayer(0, "%.2f", tangent - playerYaw);
@@ -4996,7 +5005,7 @@ void Player::WorldUI_t::handleTooltips()
 					continue;
 				}
 			}
-			if ( abs(yawDiff) > PI / 16 || abs(pitchDiff) > PI / 64 )
+			if ( abs(yawDiff) > PI / 16 || abs(pitchDiff) > PI / 64 || SAMView::pointing(player) )
 			{
 				players[player]->worldUI.tooltipView = TOOLTIP_VIEW_RESCAN;
 				continue;
@@ -5576,6 +5585,7 @@ const int Player::Inventory_t::getPlayerItemInventoryY() const
 	{
 		y = DEFAULT_INVENTORY_SIZEY + 2;
 	}
+	y = DEFAULT_INVENTORY_SIZEY + SAMCarry::rowsUnderGrid(player.playernum, y - DEFAULT_INVENTORY_SIZEY);
 	return y;
 }
 

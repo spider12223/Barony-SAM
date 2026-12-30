@@ -552,7 +552,7 @@ const int NUMITEMS = ITEM_ENUM_MAX;
 // The items[] array is sized to NUM_ITEM_SLOTS so items[5000+] can be indexed
 // directly, while NUMITEMS itself stays == ITEM_ENUM_MAX. That keeps every
 // `for (i < NUMITEMS)` loop and every `bool[NUMITEMS]` stack array (random item
-// generation) covering ONLY the built-in items — custom items are reached solely
+// generation) covering ONLY the built-in items -- custom items are reached solely
 // by direct id, never by those loops, so they never spawn as random loot and the
 // stack arrays don't grow. Bump this if more than ~1000 custom item slots are ever
 // needed.
@@ -836,6 +836,9 @@ public:
 	// still decide every vanilla case exactly as before -- so a modless game is unchanged.
 	Uint64 samTraits = 0;
 
+	// S.A.M: "attack_like", the vanilla weapon a mod's weapon swings or shoots like. 0 for none.
+	int samAttackLike = 0;
+
 	const char* getIdentifiedName() const { return item_name_identified.c_str(); }
 	const char* getUnidentifiedName() const { return item_name_unidentified.c_str(); }
 	void setIdentifiedName(std::string name) { item_name_identified = name; }
@@ -861,6 +864,14 @@ extern ItemGeneric items[NUM_ITEM_SLOTS];
 inline bool samItemHasTrait(int type, Uint64 trait)
 {
 	return type >= 0 && type < NUM_ITEM_SLOTS && (items[type].samTraits & trait) != 0;
+}
+
+// S.A.M: the type to ask when a weapon's TYPE decides how it swings, shoots, reaches or is
+// held. A mod's weapon answers with the one its "attack_like" names, every vanilla item with
+// its own type.
+inline int samAttackLike(int type)
+{
+	return ( type >= 0 && type < NUM_ITEM_SLOTS && items[type].samAttackLike > 0 ) ? items[type].samAttackLike : type;
 }
 
 //----------Item usage functions----------

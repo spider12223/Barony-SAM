@@ -21,7 +21,7 @@ static bool samRaceHeadOnMonster(const Entity* e) { return SAMRaces::isRaceHeadO
 static bool samRaceHeadOnMonster(const Entity*) { return false; }
 #endif
 #include <algorithm>
-#include "classdescriptions.hpp" // NUMAPPEARANCES — clamping the network appearance byte
+#include "classdescriptions.hpp" // NUMAPPEARANCES -- clamping the network appearance byte
 #include "sam_party.hpp"
 #include "messages.hpp"
 #include "entity.hpp"
@@ -56,7 +56,6 @@ static bool samRaceHeadOnMonster(const Entity*) { return false; }
 #include "sam_sounds.hpp"
 #include "sam_music.hpp"
 #include "sam_logger.hpp" // SAM_WARN for the player-bind fallback notice
-#include "sam_js_runtime.hpp"
 #include "sam_travel.hpp"    // S.A.M: floor messages name the map a script chose
 #include "lobbies.hpp"
 #include "ui/MainMenu.hpp"
@@ -1770,7 +1769,7 @@ NetworkingLobbyJoinRequestResult lobbyPlayerJoinRequest(int& outResult, bool loc
 		client_classes[c] = (int)SDLNet_Read32(&net_packet->data[36]);
 		stats[c]->sex = static_cast<sex_t>((int)SDLNet_Read32(&net_packet->data[40]));
 		Uint32 raceAndAppearance = (Uint32)SDLNet_Read32(&net_packet->data[44]);
-		// S.A.M: clamp — raw network byte, never validated. Out of range indexes an
+		// S.A.M: clamp -- raw network byte, never validated. Out of range indexes an
 		// arbitrary model as a head (see playerHeadSprite).
 		stats[c]->stat_appearance = std::min<Uint32>((Uint32)((raceAndAppearance & 0xFF00) >> 8), (Uint32)(NUMAPPEARANCES - 1));
 		stats[c]->playerRace = (raceAndAppearance & 0xFF);
@@ -1842,18 +1841,18 @@ NetworkingLobbyJoinRequestResult lobbyPlayerJoinRequest(int& outResult, bool loc
 			}
 			strcpy((char*)(&net_packet->data[0]), "JOIN");
 			net_packet->data[4] = c; // clientnum
-			net_packet->data[5] = client_classes[c]; // class (LOW BYTE ONLY — see the 32-bit copy below)
+			net_packet->data[5] = client_classes[c]; // class (LOW BYTE ONLY -- see the 32-bit copy below)
 			net_packet->data[6] = stats[c]->sex; // sex
 			net_packet->data[7] = (Uint8)stats[c]->stat_appearance; // appearance
 			net_packet->data[8] = (Uint8)stats[c]->playerRace; // player race
 			stringCopy((char*)net_packet->data + 9, stats[c]->name, 32, sizeof(Stat::name)); // name
-			// S.A.M: data[5] is a single byte, so any class id >= 256 truncates — and every
+			// S.A.M: data[5] is a single byte, so any class id >= 256 truncates -- and every
 			// custom class id starts at SAM_CLASS_ID_BASE (1000), which lands on 232. Every
 			// peer therefore saw a garbage class for a modded player. Carry the real id in a
 			// 32-bit tail instead of widening data[5] in place: widening would shift `sex`,
 			// `appearance`, `race` and `name` and break any peer still on an older build,
 			// whereas an appended field is simply ignored by one (it reads len 41 and keeps
-			// the old truncated byte — no worse than today).
+			// the old truncated byte -- no worse than today).
 			SDLNet_Write32((Uint32)client_classes[c], &net_packet->data[41]);
 			net_packet->address.host = net_clients[x - 1].host;
 			net_packet->address.port = net_clients[x - 1].port;
@@ -1916,7 +1915,7 @@ NetworkingLobbyJoinRequestResult lobbyPlayerJoinRequest(int& outResult, bool loc
 			{
 				net_packet->data[8 + x * chunk_size + 0] = client_disconnected[x]; // connectedness
 				net_packet->data[8 + x * chunk_size + 1] = lockedSlots[x]; // locked state
-				net_packet->data[8 + x * chunk_size + 2] = client_classes[x]; // class (LOW BYTE — 32-bit tail appended below)
+				net_packet->data[8 + x * chunk_size + 2] = client_classes[x]; // class (LOW BYTE -- 32-bit tail appended below)
 				net_packet->data[8 + x * chunk_size + 3] = stats[x]->sex; // sex
 				net_packet->data[8 + x * chunk_size + 4] = (Uint8)stats[x]->stat_appearance; // appearance
 				net_packet->data[8 + x * chunk_size + 5] = (Uint8)stats[x]->playerRace; // player race
@@ -2969,6 +2968,15 @@ static void changeLevel() {
 	}
 	fadeout = false;
 	fadealpha = 255;
+}
+
+// S.A.M: on a bad connection a shop's goods can come before the message that opens it, and with no shop open the
+// shop window empties its list every frame. They wait here.
+static list_t samEarlyGoods = { nullptr, nullptr };
+static Uint32 samEarlyGoodsTick = 0;
+static void samForgetOldGoods()
+{
+	if ( samEarlyGoods.first && ticks - samEarlyGoodsTick > 5 * TICKS_PER_SECOND ) { list_FreeAll(&samEarlyGoods); }
 }
 
 static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
@@ -5197,6 +5205,12 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 	{'SHOP', [](){
 		players[clientnum]->closeAllGUIs(DONT_CHANGE_SHOOTMODE, CLOSEGUI_DONT_CLOSE_INVENTORY);
 		players[clientnum]->openStatusScreen(GUI_MODE_SHOP, INVENTORY_MODE_ITEM, Player::GUI_t::MODULE_SHOP);
+		samForgetOldGoods();
+		if ( samEarlyGoods.first && shopInv[clientnum] && !shopInv[clientnum]->first )
+		{
+			for ( node_t* node = samEarlyGoods.first; node; node = node->next ) { node->list = shopInv[clientnum]; }
+			std::swap(*shopInv[clientnum], samEarlyGoods);
+		}
 
 		shopkeeper[clientnum] = (Uint32)SDLNet_Read32(&net_packet->data[4]);
 		shopkeepertype[clientnum] = net_packet->data[8];
@@ -5215,6 +5229,13 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 		{
 			return;
 		}
+		list_t* goods = shopInv[clientnum];
+		if ( Mods::numCurrentModsLoaded > 0 && !shopkeeper[clientnum] )
+		{
+			samForgetOldGoods();
+			samEarlyGoodsTick = ticks;
+			goods = &samEarlyGoods;
+		}
 
 		ItemType type = static_cast<ItemType>(SDLNet_Read32(&net_packet->data[4]));
 		Status status = static_cast<Status>((Sint8)net_packet->data[8]);
@@ -5227,7 +5248,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 		Uint8 requireTradingSkill = (Uint8)((net_packet->data[15] >> 4) & 0xF);
 		int x = (Sint8)net_packet->data[16];
 		int y = (Sint8)net_packet->data[17];
-		if ( Item* item = newItem(type, status, beatitude, count, appearance, identified, shopInv[clientnum]) )
+		if ( Item* item = newItem(type, status, beatitude, count, appearance, identified, goods) )
 		{
 			item->x = x;
 			item->y = y;
@@ -8030,6 +8051,7 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 		client_keepalive[player] = ticks;
 		Uint32 uid = SDLNet_Read32(&net_packet->data[5]);
 		Entity* entity = uidToEntity(uid);
+		if ( !SAMMpInput::playerMayUse(player, entity) ) { entity = nullptr; } // S.A.M: a mod refused
 		if ( entity )
 		{
 			client_selected[player] = entity;
@@ -8043,6 +8065,7 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 		client_keepalive[player] = ticks;
 		Uint32 uid = SDLNet_Read32(&net_packet->data[5]);
 		Entity* entity = uidToEntity(uid);
+		if ( !SAMMpInput::playerMayUse(player, entity) ) { entity = nullptr; } // S.A.M: a mod refused
 		if ( entity )
 		{
 			if ( (entity->behavior == &actItem || entity->behavior == &actTorch || entity->behavior == &actCrystalShard) )
@@ -8064,6 +8087,7 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 		client_keepalive[player] = ticks;
 		Uint32 uid = SDLNet_Read32(&net_packet->data[5]);
 		Entity* entity = uidToEntity(uid);
+		if ( !SAMMpInput::playerMayUse(player, entity) ) { entity = nullptr; } // S.A.M: a mod refused
 		if ( entity && entity->behavior == &actWallLock )
 		{
 			if ( players[player]->entity )
@@ -8093,6 +8117,7 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 		client_keepalive[player] = ticks;
 		Uint32 uid = SDLNet_Read32(&net_packet->data[5]);
 		Entity* entity = uidToEntity(uid);
+		if ( !SAMMpInput::playerMayUse(player, entity) ) { entity = nullptr; } // S.A.M: a mod refused
 		if ( entity && entity->behavior == &actWallLock )
 		{
 			if ( players[player]->entity )
@@ -8168,6 +8193,7 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 		client_keepalive[player] = ticks;
 		Uint32 uid = SDLNet_Read32(&net_packet->data[5]);
 		Entity* entity = uidToEntity(uid);
+		if ( !SAMMpInput::playerMayUse(player, entity) ) { entity = nullptr; } // S.A.M: a mod refused
 		if ( entity )
 		{
 			achievementObserver.playerAchievements[player].rat5000secondRule.insert(uid);

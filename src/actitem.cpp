@@ -22,8 +22,7 @@
 #include "paths.hpp"
 #include "prng.hpp"
 #include "mod_tools.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp" // S.A.M scripting hooks
+#include "sam_event.hpp" // S.A.M scripting hooks
 
 /*-------------------------------------------------------------------------------
 
@@ -836,7 +835,7 @@ void actItem(Entity* my)
 								// in-world pickup site, NOT itemPickup() itself, which also runs for
 								// starting-inventory grants. item2 is the picked stack (freed below).
 								{
-									SAMLua::Event ev;
+									SamEvent ev;
 									ev.setName("player.on_item_pickup").i("player", i)
 										.i("item_type", (long long)item2->type).i("count", pickedUpCount)
 										// S.A.M: canonical here too. getName() is what the PLAYER sees, and for an unidentified
@@ -844,17 +843,7 @@ void actItem(Entity* my)
 										.s("item_name", std::string(( item2->type >= 0 && item2->type < NUMITEMS )
 											? itemNameStrings[item2->type + 2] : ""))
 										.s("item_display_name", item2->getName());
-									SAMLua::dispatchEvent(ev);
-
-									SAMJs::Event jsev;
-									jsev.setName("player.on_item_pickup").i("player", i)
-										.i("item_type", (long long)item2->type).i("count", pickedUpCount)
-										// S.A.M: canonical here too. getName() is what the PLAYER sees, and for an unidentified
-										// item that is the shared alias ("gloves"), which two items answer to.
-										.s("item_name", std::string(( item2->type >= 0 && item2->type < NUMITEMS )
-											? itemNameStrings[item2->type + 2] : ""))
-										.s("item_display_name", item2->getName());
-									SAMJs::dispatchEvent(jsev);
+									ev.fire();
 								}
 								if (players[i]->isLocalPlayer())
 								{

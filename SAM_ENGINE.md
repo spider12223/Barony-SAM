@@ -9,7 +9,8 @@ makes to the engine, on top of the original Barony git history.
 |---|---|
 | `upstream-base` | upstream Barony commit `962a5ce3`, the point S.A.M forked from (4 commits after `v5.0.2`) |
 | `sam-framework` | `upstream-base` plus every S.A.M engine change |
-| `sam-v3.19.0` | the tip of `sam-framework`, matching S.A.M Framework v3.19.0 (commit `254ecb4`) |
+| `sam-v3.20.0` | the tip of `sam-framework`, matching S.A.M Framework v3.20.0 (commit `18643b8`) |
+| `sam-v3.19.0` | the engine as of S.A.M Framework v3.19.0 (commit `254ecb4`) |
 | `sam-v3.18.0` | the engine as of S.A.M Framework v3.18.0 (commit `d8c4fec`) |
 | `sam-v3.17.0` | the engine as of S.A.M Framework v3.17.0 (commit `28d3474`) |
 | `sam-v3.16.0` | the engine as of S.A.M Framework v3.16.0 (commit `ec21b8b`) |
@@ -41,9 +42,10 @@ and ally-items branch (pull request #1, merged with its commits) and one more,
 tools branch (pull request #2, merged with its commits) and one more,
 `S.A.M Framework v3.16.0: engine changes from v3.15.0 to v3.16.0`, v3.17.0 is one more,
 `S.A.M Framework v3.17.0: engine changes from v3.16.0 to v3.17.0`, v3.18.0 is one more,
-`S.A.M Framework v3.18.0: engine changes from v3.17.0 to v3.18.0`, and v3.19.0 is RumpleIVSkin's companion
+`S.A.M Framework v3.18.0: engine changes from v3.17.0 to v3.18.0`, v3.19.0 is RumpleIVSkin's companion
 moves branch (pull request #3, merged with its commits) and one more,
-`S.A.M Framework v3.19.0: engine changes from v3.18.0 to v3.19.0`. Build a `sam-vX.Y.Z` tag against the
+`S.A.M Framework v3.19.0: engine changes from v3.18.0 to v3.19.0`, and v3.20.0 is one more,
+`S.A.M Framework v3.20.0: engine changes from v3.19.0 to v3.20.0`. Build a `sam-vX.Y.Z` tag against the
 SAM-Framework tag `vX.Y.Z` with the same number.
 
 ## Finding the hooks
@@ -81,7 +83,7 @@ The build expects the framework as a sibling folder named `SAM-Framework`:
 ```
 workspace/
   Barony/          this repo
-  SAM-Framework/   https://github.com/spider12223/SAM-Framework  (tag v3.19.0)
+  SAM-Framework/   https://github.com/spider12223/SAM-Framework  (tag v3.20.0)
 ```
 
 `CMakeLists.txt` and `src/CMakeLists.txt` add `../SAM-Framework/framework` to the include path and
@@ -356,3 +358,71 @@ Both act only while mods are loaded.
 |---|---|---|
 | `net.cpp` | `samRepeat` (in `handleSafePacket`) | a repeated message is answered again, because its receipt was lost |
 | `game.cpp` | the second loop over `safePacketsSent` (in `gameLogic`) | besides the two newest messages, the six that waited longest are sent again |
+
+## A player as a creature, and creatures in somebody's hands (3.20.0)
+
+| file | call | what it is for |
+|---|---|---|
+| `actplayer.cpp` | `SAMForms::watch` (in `actPlayer`) | `player.on_form_changed`, whatever changed the form |
+| `opengl.cpp`, `acthudweapon.cpp` | `SAMBodies::isPlayerBody`, `modelForEntity` | the body of `sam_set_player_body` stays level, and its own hands show |
+| `actmonster.cpp`, `entity.cpp` | `SAMGrab::act`, `holds` (in `isMobile`) | a carried creature is where the hands are and cannot act; a thrown one flies |
+| `game.cpp` | `SAMGrab::lift` (in `updateEntityInterpolationPosition`) | it is drawn at that height |
+| `entity.cpp`, `actmonster.cpp` | `SAMMonsters::onlyShown`, `holdsBack` | `sam_show_attack` swings and hits nobody; a creature told not to attack does not |
+
+## Bags, rings and stashes (3.20.0)
+
+Without a mod there are no extra rows, no extra rings, and one void chest.
+
+| file | call | what it is for |
+|---|---|---|
+| `entity.cpp`, `actmonster.cpp`, `actboulder.cpp`, `interface/drawminimap.cpp`, `ui/GameUI.cpp` | `SAMCarry::ring`, `rings` (where the game asks what the ring slot does) | the ring slot first, then the extra rings a mod allowed |
+| `items.cpp`, `interface/interface.cpp` | `SAMCarry::useRing`, `isExtraRing` | putting them on and off, and telling the host about the right one |
+| `player.cpp`, `game.cpp`, `interface/playerinventory.cpp`, `ui/GameUI.cpp` | `SAMCarry::rows`, `rowsUnderGrid`, `drawBag`, `MAX_ROWS` | more rows under the backpack |
+| `actchest.cpp` | `SAMCarry::stash`, `stashOpenBy` | a void chest with a name has its own contents |
+
+## Items: like one of the game's own, and powers while worn (3.20.0)
+
+| file | call | what it is for |
+|---|---|---|
+| `acthudweapon.cpp`, `entity.cpp`, `actplayer.cpp` | `SAMItems::likeModel`, `attackModel` | the game knows a held weapon by its model; a mod's weapon with `attack_like` is taken for the one it names |
+| `game.cpp`, `entity.cpp` | `SAMWorn::tick`, `addMax` | what `while_worn` gives |
+| `mod_tools.hpp` | `SAMItems::itemIdForIdString` | a creature can be given a mod's own item |
+
+## Asked first (3.20.0)
+
+With no script loaded nobody is asked.
+
+| file | call | what it is for |
+|---|---|---|
+| `actplayer.cpp`, `net.cpp` | `SAMMpInput::playerMayUse` | `player.on_before_use`, on the host for every player |
+| `interface/playerinventory.cpp`, `ui/GameUI.cpp` | `SAMMpInput::playerMayDrop` | `player.on_before_item_drop` |
+| `shops.cpp` | `SAMMpInput::playerMayTrade` | `player.on_before_item_buy`, `player.on_before_item_sell` |
+| `item_usage_funcs.cpp` | `SAMMpInput::playerMayLearn` | `player.on_before_spell_learned` |
+| `actgold.cpp` | `player.on_before_gold_collected` | |
+| `actarrowtrap.cpp`, `actspeartrap.cpp`, `actmagictrap.cpp`, `actboulder.cpp` | `world.on_trap_triggered`, `world.on_boulder_triggered` | sent before the trap goes off, so a script can stop or change it |
+| `items.cpp`, `entity.cpp` | `SAMTuning::price`, `hungerTicks` | shop prices and hunger of one player |
+
+## The game from above (3.20.0)
+
+| file | call | what it is for |
+|---|---|---|
+| `opengl.cpp` | `SAMView::isFlat`, `projection`, `canvas`, `spread`, `ambient` | a picture without perspective, big pixels, and a least light |
+| `draw.cpp` | `SAMView::fade`, `drawOutlines`, `offScreen`, `seesFrom` | what stands in front of the player is drawn thinner, and what is in sight is worked out from the player |
+| `draw.cpp`, `game.cpp`, `menu.cpp` | `SAMWorldImages::draw`, `drawWalls`, `clear` | a mod's pictures and shapes in the world |
+| `actplayer.cpp`, `player.cpp`, `magic/act_HandMagic.cpp`, `game.cpp` | `SAMView::walk`, `aim`, `pointing`, `pointerDistance`, `drawPointers`, `mouseMoved` | walking on the screen and aiming with a pointer |
+| `game.cpp`, `draw.cpp` | `SAMView::place`, `fov`, `hideHud`, `hudHidden` | the camera's place and width, and hidden parts of the HUD |
+| `engine/audio/sound.cpp` | `SAMView::ears` | sound is heard from the player, not from the camera |
+| `input.cpp`, `input.hpp` | `SAMScriptInput::blocked`, `heldFor` | an action the game does not hear while a script still does |
+
+## A shop that opens empty (3.20.0)
+
+An old bug: the goods (`SHPI`) could arrive before the message that opens the shop (`SHOP`), and were thrown away.
+
+| file | call | what it is for |
+|---|---|---|
+| `net.cpp` | `samEarlyGoods` (in `SHPI` and `SHOP`) | they wait for the shop, for five seconds at most; only while mods are loaded |
+
+## One event instead of two (3.20.0)
+
+Most places that built the same event once for Lua and once for JavaScript build it once now (`SamEvent`). And Lua is compiled as
+C++ (`CMakeLists.txt`), so an error in a script is an exception and everything on the way is cleaned up.

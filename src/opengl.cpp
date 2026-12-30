@@ -28,6 +28,7 @@
 #include "sam_tuning.hpp" // a mod's size for a creature (sam_set_body_scale)
 #include "sam_party.hpp" // party members keep their own colours
 #include "sam_test.hpp" // a filmed test run
+#include "sam_view.hpp" // a flat view, big pixels, the least light
 #endif
 #include "init.hpp"
 #include "ui/Image.hpp"
@@ -670,6 +671,10 @@ static void loadLightmapTexture(int which, map_t& map) {
             }
         }
     } else {
+#ifndef EDITOR
+        float samLeast[3];
+        const bool samAmbient = &map == &::map && SAMView::ambient(which - 1, samLeast);   // S.A.M: a mod's least light
+#endif
         const int xoff = MAPLAYERS * map.height;
         const int yoff = MAPLAYERS;
         for (int y = 0; y < map.height; ++y) {
@@ -694,6 +699,13 @@ static void loadLightmapTexture(int which, map_t& map) {
 #endif
                     }
                     total.w = 1.f;
+#ifndef EDITOR
+                    if (samAmbient) {
+                        total.x = std::max(total.x, samLeast[0]);
+                        total.y = std::max(total.y, samLeast[1]);
+                        total.z = std::max(total.z, samLeast[2]);
+                    }
+#endif
                     pixels.insert(pixels.end(), {total.x, total.y, total.z, total.w});
                 } else {
                     pixels.insert(pixels.end(), {0.f, 0.f, 0.f, 1.f});
@@ -1083,14 +1095,23 @@ void glBeginCamera(view_t* camera, bool useHDR, map_t& map)
         }
     }
 
-    if (hdr) {
+    int canvasW = camera->winw, canvasH = camera->winh;
+    bool bigPixels = false;
+#ifndef EDITOR
+    // S.A.M: a mod asked for big pixels: the world is drawn small here and enlarged in glEndCamera
+    const bool samFlat = SAMView::isFlat(camera);
+    bigPixels = useHDR && SAMView::canvas(camera, &canvasW, &canvasH);
+    if (samFlat) { fog_color = Vector4{0.f, 0.f, 0.f, 1.f}; }   // the inside of a wall is black
+#endif
+
+    if (hdr || bigPixels) {
         const int numFbs = sizeof(view_t::fb) / sizeof(view_t::fb[0]);
         const int fbIndex = camera->drawnFrames % numFbs;
-        camera->fb[fbIndex].init(camera->winw, camera->winh, GL_LINEAR, GL_LINEAR);
+        camera->fb[fbIndex].init(canvasW, canvasH, bigPixels ? GL_NEAREST : GL_LINEAR, bigPixels ? GL_NEAREST : GL_LINEAR);
         camera->fb[fbIndex].bindForWriting();
         GL_CHECK_ERR(glClearColor(fog_color.x, fog_color.y, fog_color.z, fog_color.w));
+        GL_CHECK_ERR(glScissor(0, 0, canvasW, canvasH));
         GL_CHECK_ERR(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
-        GL_CHECK_ERR(glScissor(0, 0, camera->winw, camera->winh));
     } else {
 #ifndef EDITOR
         if ( *cvar_fogDistance > 0.f && player == 0 )
@@ -1121,6 +1142,14 @@ void glBeginCamera(view_t* camera, bool useHDR, map_t& map)
     (void)rotate_mat(&view, &view2, rotz, &identity.z); view2 = view;
     (void)translate_mat(&view, &view2, &translate); view2 = view;
     
+#ifndef EDITOR
+    if (samFlat) {   // S.A.M: no perspective. projview is what turns places into window points, so it is the window's own
+        SAMView::projection(camera, (float*)&proj, true);
+        (void)mul_mat(&camera->projview, &proj, &view);
+        SAMView::projection(camera, (float*)&proj, false);
+    }
+    else
+#endif
     // store proj * view
     (void)mul_mat(&camera->projview, &proj, &view);
     camera->proj = proj;
@@ -1169,6 +1198,10 @@ void glBeginCamera(view_t* camera, bool useHDR, map_t& map)
             }
         }
     }
+#endif
+
+#ifndef EDITOR
+    if (samFlat) { *cvar_fogDistance = 0.f; }   // S.A.M: fog is measured from the eye, which hangs high up here
 #endif
 
 	// upload uniforms
@@ -1229,11 +1262,32 @@ void glEndCamera(view_t* camera, bool useHDR, map_t& map)
     const int numFbs = sizeof(view_t::fb) / sizeof(view_t::fb[0]);
     const int fbIndex = camera->drawnFrames % numFbs;
     
+    int canvasW = camera->winw, canvasH = camera->winh;
+    int spreadX = camera->winx, spreadY = yres - camera->winh - camera->winy, spreadW = camera->winw, spreadH = camera->winh;
+    bool bigPixels = false;
+#ifndef EDITOR
+    bigPixels = useHDR && SAMView::canvas(camera, &canvasW, &canvasH);
+    if (bigPixels) {   // S.A.M: the small picture enlarged, kept inside this player's part of the window
+        SAMView::spread(camera, &spreadX, &spreadY, &spreadW, &spreadH);
+        GL_CHECK_ERR(glScissor(camera->winx, yres - camera->winh - camera->winy, camera->winw, camera->winh));
+        GL_CHECK_ERR(glEnable(GL_SCISSOR_TEST));
+        GL_CHECK_ERR(glDisable(GL_BLEND));
+    }
+    if (bigPixels && !hdr) {
+        camera->fb[fbIndex].unbindForWriting();
+        GL_CHECK_ERR(glGetIntegerv(GL_VIEWPORT, oldViewport));
+        GL_CHECK_ERR(glViewport(spreadX, spreadY, spreadW, spreadH));
+        camera->fb[fbIndex].bindForReading();
+        camera->fb[fbIndex].draw(1.f);
+        camera->fb[fbIndex].unbindForReading();
+    }
+#endif
+
     if (hdr) {
         // update viewport
         camera->fb[fbIndex].unbindForWriting();
         GL_CHECK_ERR(glGetIntegerv(GL_VIEWPORT, oldViewport));
-        GL_CHECK_ERR(glViewport(camera->winx, yres - camera->winh - camera->winy, camera->winw, camera->winh));
+        GL_CHECK_ERR(glViewport(spreadX, spreadY, spreadW, spreadH));
         
         // calculate luminance
         camera->fb[fbIndex].bindForReading();
@@ -1266,8 +1320,8 @@ void glEndCamera(view_t* camera, bool useHDR, map_t& map)
                 // spawn jobs to count samples
                 const auto cores = std::thread::hardware_concurrency();
                 std::vector<std::future<std::vector<float>>> jobs;
-                const int size = camera->winw * camera->winh * 4;
-                const int step = ((size / 4) / hdr_samples) * 4;
+                const int size = canvasW * canvasH * 4;
+                const int step = std::max(1, (size / 4) / hdr_samples) * 4;
                 const int section = ((size / cores) / 4) * 4;
                 auto begin = pixels;
                 for (int c = 0; c < cores; ++c, begin += section) {
@@ -1289,8 +1343,8 @@ void glEndCamera(view_t* camera, bool useHDR, map_t& map)
                 }
             } else {
                 // synchronized sample collection
-                const int size = camera->winw * camera->winh * 4;
-                const int step = ((size / 4) / hdr_samples) * 4;
+                const int size = canvasW * canvasH * 4;
+                const int step = std::max(1, (size / 4) / hdr_samples) * 4;
                 v = fn(pixels, pixels + size, step);
                 samplesCollected = size / step;
             }
@@ -1321,8 +1375,21 @@ void glEndCamera(view_t* camera, bool useHDR, map_t& map)
     } else {
         GL_CHECK_ERR(glViewport(oldViewport[0], oldViewport[1], oldViewport[2], oldViewport[3]));
     }
+    if (bigPixels) { GL_CHECK_ERR(glDisable(GL_SCISSOR_TEST)); }
     ++camera->drawnFrames;
 }
+
+#ifndef EDITOR
+// S.A.M: while this is set a body is drawn in one colour and moved aside, for the outline of a flat view
+static const SamInk* samInk = nullptr;
+void samDrawInk(view_t* camera, Entity* entity, const SamInk& ink) {
+	samInk = &ink;
+	GL_CHECK_ERR(glDepthMask(GL_FALSE));   // the body itself, just as high, is drawn over it
+	glDrawVoxel(camera, entity, REALCOLORS);
+	GL_CHECK_ERR(glDepthMask(GL_TRUE));
+	samInk = nullptr;
+}
+#endif
 
 void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
 	if (!camera || !entity) {
@@ -1404,7 +1471,11 @@ void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
     
     // bind shader
     auto& dither = entity->dithering[camera];
-    auto& shader = !entity->flags[BRIGHT] && !telepath ?
+#ifdef EDITOR
+    const bool samInk = false;
+#endif
+    auto& shader = samInk ? (dither.value < Entity::Dither::MAX ? voxelBrightDitheredShader : voxelBrightShader) :
+        !entity->flags[BRIGHT] && !telepath ?
         (dither.value < Entity::Dither::MAX ? voxelDitheredShader : voxelShader) :
         ((((entity->flags[INVISIBLE] && entity->flags[INVISIBLE_DITHER])
             || entity->mistformGLRender >= 0.45
@@ -1443,6 +1514,7 @@ void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
     {
         v = vec4((float)(samX * 2.0), (float)(-samZ * 2.0 - 1.0), (float)(samY * 2.0), 0.f);
     }
+    if ( samInk ) { v.x += samInk->x; v.z += samInk->y; }
 #endif
     (void)translate_mat(&m, &t, &v); t = m;
 
@@ -1466,6 +1538,9 @@ void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
         roty -= SAMBodies::yawOffsetForEntity(entity);
 #endif
         rotz = 360.0 - entity->pitch * 180.0 / PI; // pitch
+#ifndef EDITOR
+        if ( SAMBodies::isPlayerBody(entity) ) { rotz = 0; } // S.A.M: the head looks up, a whole-body model stays level
+#endif
         (void)rotate_mat(&m, &t, roty, &i.y); t = m; // yaw
         (void)rotate_mat(&m, &t, rotz, &i.z); t = m; // pitch
         (void)rotate_mat(&m, &t, rotx, &i.x); t = m; // roll
@@ -1506,7 +1581,7 @@ void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
     GL_CHECK_ERR(glUniformMatrix4fv(shader.uniform("uModel"), 1, false, (float*)&m)); // model matrix
     
     // upload light variables
-    if (entity->flags[BRIGHT]) {
+    if (entity->flags[BRIGHT] || samInk) {
         mat4x4_t remap(1.f);
         if ( entity->mistformGLRender >= 0.45 )
         {
@@ -1542,6 +1617,15 @@ void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
         GL_CHECK_ERR(glUniform4fv(shader.uniform("uColorAdd"), 1, empty));
         const float cameraPos[4] = {(float)camera->x * 32.f, -(float)camera->z, (float)camera->y * 32.f, 1.f};
         GL_CHECK_ERR(glUniform4fv(shader.uniform("uCameraPos"), 1, cameraPos));
+#ifndef EDITOR
+        if ( samInk ) {
+            const float bright = samPictureLight(camera);
+            const mat4x4_t none(0.f);
+            GL_CHECK_ERR(glUniformMatrix4fv(shader.uniform("uColorRemap"), 1, false, (const float*)&none));
+            const GLfloat ink[4] = { samInk->rgb[0] * bright, samInk->rgb[1] * bright, samInk->rgb[2] * bright, 0.f };
+            GL_CHECK_ERR(glUniform4fv(shader.uniform("uColorAdd"), 1, ink));
+        }
+#endif
     } else {
         uploadLightUniforms(camera, shader, entity, mode, true);
     }
@@ -1627,6 +1711,13 @@ static ConsoleVariable<GLfloat> cvar_enemybarDepthRange("/enemybar_depth_range",
 static ConsoleVariable<float> cvar_ulight_factor_min("/sprite_ulight_factor_min", 0.5f);
 static ConsoleVariable<float> cvar_ulight_factor_max("/sprite_ulight_factor_max", 1.7f);
 static ConsoleVariable<float> cvar_ulight_factor_mult("/sprite_ulight_factor_mult", 4.f);
+
+// S.A.M: how bright a picture that needs no light is drawn, the way glDrawSpriteFromImage works it out
+float samPictureLight(const view_t* camera) {
+    const float least = *MainMenu::cvar_hdrEnabled ? *cvar_ulight_factor_min : 1.f;
+    const float now = camera->luminance * *cvar_ulight_factor_mult;
+    return std::max(least, *cvar_hdrLimitLow > 1.f ? std::min(now, *cvar_ulight_factor_max) : now);
+}
 #endif
 
 void glDrawEnemyBarSprite(view_t* camera, int mode, int playerViewport, void* enemyHPBarDetails)

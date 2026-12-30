@@ -295,6 +295,9 @@ Uint32 getPixel(SDL_Surface* surface, int x, int y);
 void putPixel(SDL_Surface* surface, int x, int y, Uint32 pixel);
 void getColor(Uint32 color, uint8_t* r, uint8_t* g, uint8_t* b, uint8_t* a);
 bool behindCamera(const view_t& camera, real_t x, real_t y);
+float samPictureLight(const view_t* camera); // S.A.M: opengl.cpp, the light of a picture that glows by itself
+struct SamInk { float rgb[3]; float x, y; };
+void samDrawInk(view_t* camera, Entity* entity, const SamInk& ink); // S.A.M: opengl.cpp, a body in one colour, moved aside (units)
 void occlusionCulling(map_t& map, view_t& camera);
 
 constexpr Uint32 makeColor(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {

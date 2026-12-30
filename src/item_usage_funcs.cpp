@@ -31,6 +31,7 @@
 #include "sam_spells.hpp"  // SAM_SPELL_ID_BASE (custom-spell book difficulty)
 #include "sam_classes.hpp"  // SAM_CLASS_ID_BASE + numStartingSpells (protect class spells from forget)
 #include "sam_logger.hpp"
+#include "sam_mp_input.hpp"  // playerMayLearn
 
 bool potionUseAbundanceEffect(Item* item, Entity* entity, Entity* usedBy)
 {
@@ -6180,6 +6181,16 @@ void item_Spellbook(Item*& item, int player)
 	else
 	{
 		bool learned = false;
+		// S.A.M: a mod may keep the player from learning it. It says why itself, and the book is not used up
+		if ( !SAMMpInput::playerMayLearn(player, itemCategory(item) == TOME_SPELL ? item->getTomeSpellID() : getSpellIDFromSpellbook(item->type)) )
+		{
+			playSoundPlayer(player, 90, 64);
+			if ( players[player] )
+			{
+				players[player]->magic.spellbookUidFromHotbarSlot = 0;
+			}
+			return;
+		}
 		switch ( item->type )
 		{
 			case SPELLBOOK_FORCEBOLT:

@@ -126,7 +126,7 @@ Sint32 displayAttackPower(const int player, AttackHoverText_t& output)
 							output.totalAttack = output.attackMaxRange - ((output.attackMaxRange - output.attackMinRange) / 2.0);
 						}
 					}
-					else if ( stats[player]->weapon && stats[player]->weapon->type == TOOL_WHIP )
+					else if ( stats[player]->weapon && samAttackLike(stats[player]->weapon->type) == TOOL_WHIP )
 					{
 						attack += Entity::getAttack(players[player]->entity, stats[player], true);
 						output.hoverType = AttackHoverText_t::ATK_HOVER_TYPE_WHIP; // ranged
@@ -271,7 +271,7 @@ Sint32 displayAttackPower(const int player, AttackHoverText_t& output)
 					output.hoverType = AttackHoverText_t::ATK_HOVER_TYPE_MELEE_WEAPON; // melee
 					output.totalAttack = attack;
 					output.weaponBonus = stats[player]->weapon->weaponGetAttack(stats[player]); // bonus from weapon
-					if ( stats[player]->weapon && stats[player]->weapon->type == RAPIER )
+					if ( stats[player]->weapon && samAttackLike(stats[player]->weapon->type) == RAPIER )
 					{
 						output.hoverType = AttackHoverText_t::ATK_HOVER_TYPE_RAPIER;
 						Sint32 attr = statGetDEX(stats[player], entity); // bonus from main attribute

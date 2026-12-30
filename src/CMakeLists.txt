@@ -120,9 +120,9 @@ list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_loader.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_classes.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_items.cpp"
-	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_effects.cpp" # custom status effects — game only (engine hooks are #ifndef EDITOR)
-	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_hud.cpp" # script-driven HUD layer — game only (needs the UI root Frame)
-	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_images.cpp" # mod-supplied pictures — game only (needs Image + the UI root Frame)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_effects.cpp" # custom status effects -- game only (engine hooks are #ifndef EDITOR)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_hud.cpp" # script-driven HUD layer -- game only (needs the UI root Frame)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_images.cpp" # mod-supplied pictures -- game only (needs Image + the UI root Frame)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_ui.cpp" # interactive mod panels - game only (needs Frame/Button)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_windows.cpp" # the game's own windows by name - game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_pick.cpp" # picking an item for a mod, dropping one on its button - game only
@@ -140,22 +140,24 @@ list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_party.cpp" # party members -- game only (entity and monster code)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_ally_items.cpp" # gear on allies -- game only (entity and monster code)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_nametags.cpp" # styled nametags -- game only (entity sprites and net code)
-	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_camera.cpp" # script camera control — game only (needs cameras[] and the renderer)
-	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_combat.cpp" # species damage resistance + on_damage_multiplier — game only (entity.cpp is not in EDITOR_SOURCES)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_view.cpp" # a flat view, big pixels, walking and aiming on the screen, hidden HUD parts -- game only
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_world_images.cpp" # a mod's pictures and shapes in the world -- game only
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_camera.cpp" # script camera control -- game only (needs cameras[] and the renderer)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_combat.cpp" # species damage resistance + on_damage_multiplier -- game only (entity.cpp is not in EDITOR_SOURCES)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_world_state.cpp" # per-character mod state inside the savegame
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_saves.cpp" # a save keeps its meaning when the mod set changes
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_item_data.cpp" # what a mod wrote on one item -- game only (item and net code)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_event.cpp" # one event, fired once, to both runtimes
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_problems.cpp" # errors in mods, counted and shown on screen -- game only
-	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_races.cpp" # custom playable races — game only
-	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_sounds.cpp" # custom sounds — game only (FMOD createSound)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_races.cpp" # custom playable races -- game only
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_sounds.cpp" # custom sounds -- game only (FMOD createSound)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_music.cpp" # mod music: tracks, vanilla replacements, floor rules -- game only
-	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_recipes.cpp" # tinkering recipes — game only (needs the item table)
-	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_workbench.cpp" # built-in Hunter's Workbench + embedded art — game only
-	# v0.7.0 F5 monster stat overrides — both builds (stat_shared.cpp calls apply(), and
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_recipes.cpp" # tinkering recipes -- game only (needs the item table)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_workbench.cpp" # built-in Hunter's Workbench + embedded art -- game only
+	# v0.7.0 F5 monster stat overrides -- both builds (stat_shared.cpp calls apply(), and
 	# stat_shared.cpp is in EDITOR_SOURCES too), so mirror this into EDITOR_SOURCES below.
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_monster_patches.cpp"
-	# game only — editor has no networking / no PhysFS data patching / no save backup (do NOT add to EDITOR_SOURCES)
+	# game only -- editor has no networking / no PhysFS data patching / no save backup (do NOT add to EDITOR_SOURCES)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_sync.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_net.cpp" # multiplayer contracts + the ordered SAMC/SAMQ channels
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_mp_inventory.cpp" # host mirror of remote backpacks + spell lists
@@ -164,28 +166,31 @@ list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_patcher.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_monsters.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_spells.cpp"
-	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_models.cpp" # custom .vox models — game only (needs GL: generateVBOs)
-	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_bodies.cpp" # custom creature body models — game only (draw-site override)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_models.cpp" # custom .vox models -- game only (needs GL: generateVBOs)
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_bodies.cpp" # custom creature body models -- game only (draw-site override)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_travel.cpp" # travel, exits a script makes, player.on_before_exit -- game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_ui_theme.cpp" # a mod's pictures and colours for the game's own interface -- game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_colors.cpp" # a mod's colour on an entity -- game only (draw-site hooks and net code)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_shots.cpp" # shots that bounce, chase and pierce; a glow on an entity -- game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_tuning.cpp" # attack speed, worn weight, body size -- game only
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_forms.cpp" # turning a player into a creature -- game only
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_carry.cpp" # bigger backpacks, named stashes, extra rings -- game only
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_worn.cpp" # what an item gives while worn -- game only
+	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_grab.cpp" # a creature carried and thrown -- game only
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_backup.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_test.cpp" # -samtest: run a mod's own tests unattended -- game only (needs Mods::loadMods and mainloop)
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_lua_runtime.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/sam_js_runtime.cpp"
 )
 
-# S.A.M Lua 5.4 runtime — vendored C core (game only). Compiled straight into
-# GAME_SOURCES; this build has no PCH and no /WX, so C sources are safe here.
+# S.A.M Lua 5.4 runtime -- vendored core (game only), built as C++: see ../CMakeLists.txt.
 # Exclude the two standalone CLI mains (lua.c interpreter, luac.c compiler),
 # which each define their own main().
 file(GLOB SAM_LUA54_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/lua54/*.c")
 list(FILTER SAM_LUA54_SOURCES EXCLUDE REGEX "/(lua|luac)[.]c$")
 list(APPEND GAME_SOURCES ${SAM_LUA54_SOURCES})
 
-# S.A.M JavaScript/TypeScript runtime — vendored quickjs-ng amalgam (game only).
+# S.A.M JavaScript/TypeScript runtime -- vendored quickjs-ng amalgam (game only).
 # Its C11 + c11atomics flags are set globally on CMAKE_C_FLAGS in the top-level
 # CMakeLists (per-file COMPILE_FLAGS don't cross the src/ -> barony-target
 # directory-scope boundary).

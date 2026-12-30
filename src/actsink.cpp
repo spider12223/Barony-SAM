@@ -22,8 +22,7 @@
 #include "magic/magic.hpp"
 #include "prng.hpp"
 #include "mod_tools.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp" // S.A.M scripting hooks
+#include "sam_event.hpp" // S.A.M scripting hooks
 #include "sam_loot.hpp"       // S.A.M: world.on_fixture_loot for the ring a sink gives
 
 /*-------------------------------------------------------------------------------
@@ -362,15 +361,10 @@ void actSink(Entity* my)
 						const long long samOutcome = (long long)my->skill[3];
 						const char* samOutcomeName = samOutcome == 0 ? "ring"
 							: samOutcome == 1 ? "slime" : samOutcome == 2 ? "nutrition" : "damage";
-						SAMLua::Event ev;
+						SamEvent ev;
 						ev.setName("world.on_sink_used").i("player", i)
 							.i("sink", (long long)my->getUID()).i("outcome_code", samOutcome).s("outcome", samOutcomeName);
-						SAMLua::dispatchEvent(ev);
-
-						SAMJs::Event jsev;
-						jsev.setName("world.on_sink_used").i("player", i)
-							.i("sink", (long long)my->getUID()).i("outcome_code", samOutcome).s("outcome", samOutcomeName);
-						SAMJs::dispatchEvent(jsev);
+						ev.fire();
 					}
 
 					// run the water particles

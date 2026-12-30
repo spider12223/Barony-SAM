@@ -16,6 +16,7 @@
 #ifndef EDITOR
 #include "../../player.hpp"
 #include "sam_test.hpp"   // S.A.M: a fast test run
+#include "sam_view.hpp"   // S.A.M: the ears stay with the player in a flat view
 #endif
 
 #ifdef USE_FMOD
@@ -167,6 +168,15 @@ void sound_update(int player, int index, int numplayers)
 	position.x = (float)(camera.x);
 	position.y = (float)(camera.z / (real_t)32.0);
 	position.z = (float)(camera.y);
+#ifndef EDITOR
+	{
+		double samX, samY, samZ;
+		if ( SAMView::ears(index, &samX, &samY, &samZ) )
+		{
+			position.x = (float)samX; position.y = (float)(samZ / 32.0); position.z = (float)samY;
+		}
+	}
+#endif
 
 	/*forward.x = -1.0 * cos(camera.ang) * cos(camera.vang);
 	forward.y =  1.0 * sin(camera.vang);

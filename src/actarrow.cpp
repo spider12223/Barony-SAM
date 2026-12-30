@@ -24,8 +24,7 @@
 #include "player.hpp"
 #include "prng.hpp"
 #include "mod_tools.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp" // S.A.M scripting hooks
+#include "sam_event.hpp" // S.A.M scripting hooks
 
 /*-------------------------------------------------------------------------------
 
@@ -346,7 +345,7 @@ void actArrow(Entity* my)
 		if ( my->arrowFallSpeed > 0 )
 		{
 			real_t pitchChange = 0.02;
-			if ( my->arrowShotByWeapon == LONGBOW || my->arrowShotByWeapon == BRANCH_BOW 
+			if ( samAttackLike(my->arrowShotByWeapon) == LONGBOW || my->arrowShotByWeapon == BRANCH_BOW 
 				|| my->arrowShotByWeapon == BRANCH_BOW_INFECTED )
 			{
 				pitchChange = 0.005;
@@ -559,24 +558,18 @@ void actArrow(Entity* my)
 
 				// S.A.M scripting hook: a projectile struck an entity. Host-authoritative
 				// (clients bail out of the hit resolution earlier). Fires for player shots,
-				// monster archers and trap arrows alike — `player` is the shooter's index
+				// monster archers and trap arrows alike -- `player` is the shooter's index
 				// when a player fired it, else -1. target_type is the struck monster's type
 				// (from its stats) or -1 for a non-creature (chest, furniture, ...).
 				{
 					const long long samShooterPlayer =
 						(parent && parent->behavior == &actPlayer) ? (long long)parent->skill[2] : -1;
 					const long long samTargetType = hitstats ? (long long)hitstats->type : -1;
-					SAMLua::Event ev;
+					SamEvent ev;
 					ev.setName("world.on_projectile_hit").i("player", samShooterPlayer)
 						.i("shooter_uid", (long long)my->parent).i("target_uid", (long long)hit.entity->getUID())
 						.i("target_type", samTargetType);
-					SAMLua::dispatchEvent(ev);
-
-					SAMJs::Event jsev;
-					jsev.setName("world.on_projectile_hit").i("player", samShooterPlayer)
-						.i("shooter_uid", (long long)my->parent).i("target_uid", (long long)hit.entity->getUID())
-						.i("target_type", samTargetType);
-					SAMJs::dispatchEvent(jsev);
+					ev.fire();
 				}
 				playSoundEntity(my, 72 + local_rng.rand() % 3, 64);
 				if ( hit.entity->behavior == &actChest || hit.entity->isInertMimic() )
@@ -1671,7 +1664,7 @@ void actArrow(Entity* my)
 						}
 					}
 
-					// S.A.M scripting hook: player.on_block for a RANGED hit — mirrors the melee
+					// S.A.M scripting hook: player.on_block for a RANGED hit -- mirrors the melee
 					// dispatch in entity.cpp so blocking an arrow/bolt with a shield fires the SAME
 					// "player.on_block" event (same fields). `hit.entity` is the blocking player,
 					// `parent` the shooter (may be null for a trap arrow). Host-only; `damage` is
@@ -1688,7 +1681,7 @@ void actArrow(Entity* my)
 							const long long samAtkType = ( parent && parent->getStats() ) ? (long long)parent->getStats()->type : -1;
 							const long long samBlocked = (long long)my->arrowPower;
 
-							SAMLua::Event ev;
+							SamEvent ev;
 							ev.setName("player.on_block");
 							ev.i("player", samPlayerHit);
 							ev.i("shield_type", (long long)hitstats->shield->type);
@@ -1697,18 +1690,7 @@ void actArrow(Entity* my)
 							ev.i("attacker_uid", samAtkUid);
 							ev.i("attacker_type", samAtkType);
 							ev.i("damage_blocked", samBlocked);
-							SAMLua::dispatchEvent(ev);
-
-							SAMJs::Event jsev;
-							jsev.setName("player.on_block");
-							jsev.i("player", samPlayerHit);
-							jsev.i("shield_type", (long long)hitstats->shield->type);
-							jsev.i("full_block", samFullBlock);
-							jsev.i("damage_taken", samDamageTaken);
-							jsev.i("attacker_uid", samAtkUid);
-							jsev.i("attacker_type", samAtkType);
-							jsev.i("damage_blocked", samBlocked);
-							SAMJs::dispatchEvent(jsev);
+							ev.fire();
 						}
 					}
 

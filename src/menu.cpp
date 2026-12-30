@@ -68,10 +68,11 @@
 #include "sam_images.hpp" // S.A.M: clear any mod picture left on screen when a new game starts
 #include "sam_hud.hpp"  // S.A.M: drop a script-drawn HUD when a run ends
 #include "sam_ui.hpp"   // S.A.M: close mod panels when a run ends
+#include "sam_view.hpp"   // S.A.M: and its flat view
+#include "sam_world_images.hpp"
 #include "sam_camera.hpp" // S.A.M: drop a script's camera rig when a new game starts
 #include "sam_music.hpp"  // S.A.M: forget a forced music track when a new game starts
 #include "sam_speed.hpp"  // S.A.M: a scripted game speed ends with the run
-#include "sam_js_runtime.hpp"
 #include "sam_sync.hpp"  // S.A.M: say who in this game is not running S.A.M
 #include "sam_classes.hpp"
 #include "sam_races.hpp"
@@ -306,11 +307,11 @@ bool enabledDLCPack3 = false;
 // That reports whether the DLC is *installed* (its files present / its checkbox ticked in
 // Steam's DLC properties), which is NOT the same as *owned*: Barony's DLC is a license and
 // its content ships inside the base game, so on some clients BIsDlcInstalled returns false
-// for DLC the player genuinely owns — and then their skeleton/vampire/etc. save refuses to
+// for DLC the player genuinely owns -- and then their skeleton/vampire/etc. save refuses to
 // load with "Could not verify required DLC installed". BIsSubscribedApp() checks OWNERSHIP
 // directly, which is the right question here. Either signal being true means the player is
 // entitled to the pack. This is not a bypass: it is still wholly gated on a Steam-confirmed
-// entitlement — it just stops a client-side "installed" quirk from locking people out of
+// entitlement -- it just stops a client-side "installed" quirk from locking people out of
 // their own characters. Logged once per pack so a tester's log shows what Steam reported.
 bool samDlcOwned(uint32_t dlcAppId)
 {
@@ -548,7 +549,7 @@ int isCharacterValidFromDLC(int player, int characterClass, int race, int appear
 
 int isCharacterValidFromDLC(Stat& myStats, int characterClass)
 {
-	// S.A.M: a registered custom class (id >= SAM_CLASS_ID_BASE) is always valid — it
+	// S.A.M: a registered custom class (id >= SAM_CLASS_ID_BASE) is always valid -- it
 	// isn't gated behind any DLC. Without this, the class-restore + carousel validation
 	// paths treat it as INVALID and reset a non-human custom character to Barbarian.
 	if ( characterClass >= SAM_CLASS_ID_BASE && SAMClasses::getClass(characterClass) != nullptr )
@@ -669,7 +670,7 @@ int isCharacterValidFromDLC(Stat& myStats, int characterClass)
 	}
 
 	// S.A.M: a registered custom race (id >= 200) is not DLC-gated and is
-	// class-agnostic like Human — the class's own DLC ownership was already
+	// class-agnostic like Human -- the class's own DLC ownership was already
 	// validated by the class switch above, so the race never invalidates it.
 	if ( myStats.playerRace >= SAM_RACE_ID_BASE && SAMRaces::get(myStats.playerRace) != nullptr )
 	{
@@ -817,7 +818,7 @@ static void handleMainMenu(bool mode)
 	Sint32 omousey = inputs.getMouse(clientnum, Inputs::MouseInputs::OY);
 
 #ifdef STEAMWORKS
-	// S.A.M: owned OR installed — see samDlcOwned. Also fill pack3, which the stock code
+	// S.A.M: owned OR installed -- see samDlcOwned. Also fill pack3, which the stock code
 	// here omitted (only the per-tick loop set it), so this menu path agrees with it.
 	if ( samDlcOwned(1010820) )
 	{
@@ -9603,7 +9604,7 @@ void doNewGame(bool makeHighscore) {
 	}
 
 	// spice of life achievement
-	// S.A.M: guard against custom class ids (>= 1000) — usedClass is sized
+	// S.A.M: guard against custom class ids (>= 1000) -- usedClass is sized
 	// [NUMCLASSES], so indexing it with a custom id would be out of bounds.
 	if ( client_classes[clientnum] >= 0 && client_classes[clientnum] < NUMCLASSES )
 	{
@@ -9743,11 +9744,11 @@ void doNewGame(bool makeHighscore) {
 	//
 	// This is here for the same reason as every other reset in this block: doEndgame is
 	// OPTIONAL between two runs (see the note further down), and "Restart Game" from the
-	// pause menu is exactly such a path — the host restarts, tells each client with 'RSTR',
+	// pause menu is exactly such a path -- the host restarts, tells each client with 'RSTR',
 	// and both sides land here with the old sessions and sequence numbers still in place.
 	// doNewGame itself then throws away the transport's unacknowledged packets
 	// (list_FreeAll(&safePacketsSent) above), so several frames in each direction are lost
-	// for good while the sequence carries straight on — after which the receiver waits
+	// for good while the sequence carries straight on -- after which the receiver waits
 	// forever for a frame that will never be sent again and every mod call between the two
 	// machines stops, silently, for the rest of the session. Clearing here also runs the
 	// ClearHooks, which is what drops state keyed by uids and slots that restart with the run
@@ -9759,7 +9760,7 @@ void doNewGame(bool makeHighscore) {
 	SAMNet::clear();
 	// S.A.M Framework: move speed resets on EVERY machine, outside the host gate below.
 	// A client applies its own multiplier locally (movement is computed where the player
-	// lives), and the host only transmits on change — so a client that skipped this would
+	// lives), and the host only transmits on change -- so a client that skipped this would
 	// carry the last game's speed into the next one until some script happened to set it.
 	SAMLua::resetMoveSpeed();
 	// Clear any lingering impact-frame state (screen flash / hitstop) so a prior run's
@@ -9784,6 +9785,8 @@ void doNewGame(bool makeHighscore) {
 	// else's, and the last host's boss track under a host that forces nothing. Every machine drops
 	// its own here, before on_game_start below can set new ones.
 	SAMCamera::clear();
+	SAMView::clear();
+	SAMWorldImages::clear();
 	SAMMusic::resetForNewGame();
 	// A brand new character must not inherit the previous one's saved mod state, and this
 	// is the ONLY reliable place to guarantee that.
@@ -9838,7 +9841,6 @@ void doNewGame(bool makeHighscore) {
 	// by top-level script code is dropped here on the host too: set timers from
 	// game.on_game_start, which fires just below.
 	SAMLua::resetTimers();
-	SAMJs::resetTimers();
 
 	// Reset per-run state and fire game.on_game_start (host-authoritative).
 	if ( multiplayer != CLIENT )

@@ -22,8 +22,8 @@
 #include "magic/magic.hpp"
 #include "prng.hpp"
 #include "mod_tools.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp"
+#include "sam_event.hpp"
+#include "sam_spells.hpp" // S.A.M scripting hooks
 
 /*-------------------------------------------------------------------------------
 
@@ -299,30 +299,27 @@ void actMagicTrap(Entity* my)
 		int v = std::min<int>(std::max<int>(0.0, (my->y + y) / 16), map.height - 1);
 		if ( !map.tiles[OBSTACLELAYER + v * MAPLAYERS + u * MAPLAYERS * map.height] )
 		{
-			Entity* entity = castSpell(my->getUID(), getSpellFromID(MAGICTRAP_SPELL), false, true);
-
-			// NOTE: fires ~once per second per active magic trap while powered; mods should throttle.
+			// S.A.M scripting hook: about once a second while the trap has power. A mod may refuse it or name another spell
+			int samSpell = MAGICTRAP_SPELL;
 			if ( multiplayer != CLIENT )
 			{
-				SAMLua::Event ev;
-				ev.setName("world.on_trap_triggered");
-				ev.s("trap_type", std::string("magic"));
-				ev.i("player", (long long)(-1));
-				ev.i("floor_x", (long long)(my->x / 16));
-				ev.i("floor_y", (long long)(my->y / 16));
-				ev.i("spell", (long long)MAGICTRAP_SPELL);
-				SAMLua::dispatchEvent(ev);
-
-				SAMJs::Event jsev;
-				jsev.setName("world.on_trap_triggered");
-				jsev.s("trap_type", std::string("magic"));
-				jsev.i("player", (long long)(-1));
-				jsev.i("floor_x", (long long)(my->x / 16));
-				jsev.i("floor_y", (long long)(my->y / 16));
-				jsev.i("spell", (long long)MAGICTRAP_SPELL);
-				SAMJs::dispatchEvent(jsev);
+				SamEvent ev("world.on_trap_triggered");
+				ev.s("trap_type", "magic")
+					.i("uid", my->getUID())
+					.i("player", -1)
+					.i("floor_x", (long long)(my->x / 16))
+					.i("floor_y", (long long)(my->y / 16))
+					.i("spell", samSpell)
+					.s("spell_name", SAMSpells::scriptName(samSpell));
+				if ( !ev.fire() )
+				{
+					return;
+				}
+				samSpell = SAMSpells::resolveSpellRef(ev.getStr("spell_name", ""));
+				if ( !getSpellFromID(samSpell) ) { samSpell = MAGICTRAP_SPELL; }
 			}
-
+			Entity* entity = castSpell(my->getUID(), getSpellFromID(samSpell), false, true);
+			if ( !entity ) { return; } // S.A.M: a spell without a bolt
 			entity->x = my->x + x;
 			entity->y = my->y + y;
 			entity->z = my->z;

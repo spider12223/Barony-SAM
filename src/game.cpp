@@ -44,11 +44,16 @@
 #include "player.hpp"
 #include "mod_tools.hpp"
 #include "sam_camera.hpp"
+#include "sam_carry.hpp"   // S.A.M: a mod's rows under the backpack
+#include "sam_grab.hpp"    // S.A.M: a carried creature is drawn higher
+#include "sam_view.hpp"    // S.A.M: a flat view, big pixels, the pointer, hidden HUD parts
+#include "sam_world_images.hpp"
 #include "sam_rules.hpp"  // script control of the player camera
 #include "sam_music.hpp"
 #include "sam_net.hpp"   // S.A.M: multiplayer channels (tick / clear)
 #include "sam_mp_input.hpp" // S.A.M: revive answers on the level change, leave events, input polling
 #include "sam_mp_entities.hpp" // S.A.M: per-floor replication tables for script-made entities
+#include "sam_worn.hpp"
 #include "sam_nametags.hpp" // S.A.M: a follower's styled nametag crosses the floor with it
 #include "sam_lua_runtime.hpp"
 #include "sam_items.hpp"       // SAMItems::drainDestroyQueue (deferred item destruction)
@@ -375,7 +380,7 @@ void TimerExperiments::updateEntityInterpolationPosition(Entity* entity)
 
 	entity->lerpCurrentState.x.velocity = TimerExperiments::lerpFactor * (entity->x / 16.0 - entity->lerpCurrentState.x.position);
 	entity->lerpCurrentState.y.velocity = TimerExperiments::lerpFactor * (entity->y / 16.0 - entity->lerpCurrentState.y.position);
-	entity->lerpCurrentState.z.velocity = TimerExperiments::lerpFactor * (entity->z - entity->lerpCurrentState.z.position);
+	entity->lerpCurrentState.z.velocity = TimerExperiments::lerpFactor * (entity->z - SAMGrab::lift(entity) - entity->lerpCurrentState.z.position); // S.A.M: a carried or thrown creature
 	real_t diff = entity->yaw - entity->lerpCurrentState.yaw.position;
 	if ( diff >= PI )
 	{
@@ -2276,6 +2281,7 @@ void gameLogic(void)
 					// item, and this floor's terrain log belong to the map being thrown away.
 					// Empty containers without a mod, so this costs nothing in vanilla.
 					SAMMpEntities::onFloorChange();
+					SAMWorldImages::clear();   // and so did every picture a mod put in it
 
                     // load map file
 					loading = true;
@@ -3032,6 +3038,11 @@ void gameLogic(void)
 				{
 					playerInventory.setSizeY(players[player]->inventoryUI.DEFAULT_INVENTORY_SIZEY);
 				}
+				if ( SAMCarry::rows(player) ) // S.A.M
+				{
+					backpack_sizey[player] = playerInventory.getPlayerItemInventoryY();
+					playerInventory.setSizeY(backpack_sizey[player]);
+				}
 			}
 
 			DebugStats.eventsT5 = std::chrono::high_resolution_clock::now();
@@ -3524,7 +3535,7 @@ void gameLogic(void)
 					}
 					if ( entity->behavior != nullptr )
 					{
-						// S.A.M sam_hitstop() — mirror of the freeze OR above (this is the
+						// S.A.M sam_hitstop() -- mirror of the freeze OR above (this is the
 						// second copy of the freeze condition). hitstopActive() only returns
 						// true after a script triggers it, so vanilla behaviour is unchanged.
 						if ( (gameloopFreezeEntities || SAMLua::hitstopActive())
@@ -3779,6 +3790,11 @@ void gameLogic(void)
 			else
 			{
 				playerInventory.setSizeY(playerInventory.DEFAULT_INVENTORY_SIZEY);
+			}
+			if ( SAMCarry::rows(clientnum) ) // S.A.M
+			{
+				backpack_sizey = playerInventory.getPlayerItemInventoryY();
+				playerInventory.setSizeY(backpack_sizey);
 			}
 
 			int bloodCount = 0;
@@ -4818,6 +4834,7 @@ bool handleEvents(void)
 					mousey = event.motion.y * factorY;
 					mousexrel += event.motion.xrel;
 					mouseyrel += event.motion.yrel;
+					if ( SAMView::any() ) { SAMView::mouseMoved(event.motion.xrel, event.motion.yrel); }
 				}
 
 				//{
@@ -5464,7 +5481,6 @@ bool handleEvents(void)
 				SAMItems::drainDestroyQueue();
 				SAMLua::drainRemoveQueue();   // entity removals a script asked for, same reasoning
 				SAMLua::tickTimers();
-				SAMJs::tickTimers();
 				if ( !intro )
 				{
 					SAMLua::dispatchTick(ticks);
@@ -5474,7 +5490,7 @@ bool handleEvents(void)
 			}
 			// Bound-action hooks run on EVERY machine, unlike the host-gated block above:
 			// input only exists locally (Input::inputs[] holds live data for local players
-			// only), so a client has to poll its own edges and forward them — otherwise
+			// only), so a client has to poll its own edges and forward them -- otherwise
 			// on_action_pressed would never fire for anyone but the host. The resulting
 			// hooks still fire host-side, so host-only APIs keep working. This reads the
 			// bindings with const calls only and never consumes them, so vanilla's own
@@ -5488,6 +5504,7 @@ bool handleEvents(void)
 			// script loaded or outside multiplayer.
 			SAMParty::tick(); // S.A.M: a party that carried the run on and is gone, without a death to say so
 			SAMAllyItems::tick(); // S.A.M: item moves between a player and an ally wait for this tick
+			SAMWorn::tick(); // S.A.M: what mod items give while worn
 			SAMShots::tick(); // S.A.M: the lights and sparks a script put on things (no-op with none)
 			SAMNet::tick();
 		}
@@ -6727,6 +6744,7 @@ void ingameHud()
 			mouseAnim = 0.0;
 		}
 		players[player]->hud.updateWorldTooltipPrompts();
+		if ( SAMView::any() ) { SAMView::hideHud(player); }   // S.A.M: the parts a mod replaced
 	}
 
 	if ( ItemTooltips.autoReload )
@@ -6736,6 +6754,21 @@ void ingameHud()
 			ItemTooltips.readTooltipsFromFile();
 		}
 	}
+}
+
+// S.A.M: from above, the map is learned all around the player, not only where the camera looks
+static void raycastAround(view_t& camera, int player, bool fillWithColor)
+{
+	Entity* body = SAMView::isFlat(&camera) ? Player::getPlayerInteractEntity(player) : nullptr;
+	if ( !body ) { raycast(camera, minimap, fillWithColor); return; }
+	const real_t x = camera.x, y = camera.y, ang = camera.ang;
+	camera.x = body->x / 16.0; camera.y = body->y / 16.0;
+	for ( int quarter = 0; quarter < 4; ++quarter )
+	{
+		camera.ang = quarter * PI / 2;
+		raycast(camera, minimap, fillWithColor);
+	}
+	camera.x = x; camera.y = y; camera.ang = ang;
 }
 
 void drawAllPlayerCameras() {
@@ -6768,6 +6801,7 @@ void drawAllPlayerCameras() {
 		}
 	}
 
+	const Uint32 samFov = ::fov;
 	if (playercount >= 1)
 	{
         // drunkenness spinning
@@ -6792,7 +6826,9 @@ void drawAllPlayerCameras() {
 		    auto& globalLightModifier = players[c]->camera().globalLightModifier;
 		    auto& globalLightModifierEntities = players[c]->camera().globalLightModifierEntities;
 		    auto& globalLightModifierActive = players[c]->camera().globalLightModifierActive;
-			if (shaking && players[c] && players[c]->entity && !gamePaused)
+			const bool samFlat = SAMView::isFlat(&camera);   // S.A.M: a flat picture does not spin
+			if ( SAMView::any() ) { ::fov = SAMView::fov(c, samFov); }
+			if (shaking && players[c] && players[c]->entity && !gamePaused && !samFlat)
 			{
 				camera.ang += cosspin * drunkextend[c];
 				camera.vang += sinspin * drunkextend[c];
@@ -6949,7 +6985,7 @@ void drawAllPlayerCameras() {
 				DebugStats.drawWorldT3 = std::chrono::high_resolution_clock::now();
 				if ( !players[c]->entity->isBlind() )
 				{
-				    raycast(camera, minimap, true); // update minimap
+				    raycastAround(camera, c, true); // update minimap
 				}
 				DebugStats.drawWorldT4 = std::chrono::high_resolution_clock::now();
 				glDrawWorld(&camera, REALCOLORS);
@@ -6982,7 +7018,7 @@ void drawAllPlayerCameras() {
 
 				if ( players[c] && players[c]->ghost.isActive() )
 				{
-					raycast(camera, minimap, false); // update minimap for ghost
+					raycastAround(camera, c, false); // update minimap for ghost
 				}
 
 			    // player is dead, spectate
@@ -6998,7 +7034,7 @@ void drawAllPlayerCameras() {
 				map.setMapHDRSettings();
             }
 
-			if (shaking && players[c] && players[c]->entity && !gamePaused)
+			if (shaking && players[c] && players[c]->entity && !gamePaused && !samFlat)
 			{
 				camera.ang -= cosspin * drunkextend[c];
 				camera.vang -= sinspin * drunkextend[c];
@@ -8181,8 +8217,12 @@ int main(int argc, char** argv)
 					{
 						mult = 0.25;
 					}
-					camera.ang += mult * cvars.shakex2;
-					camera.vang += mult * cvars.shakey2 / 200.0;
+					// S.A.M: a flat view is put in place here, with the shake moving the picture
+					if ( !(SAMView::any() && SAMView::place(c, camera, mult * cvars.shakex2, mult * cvars.shakey2)) )
+					{
+						camera.ang += mult * cvars.shakex2;
+						camera.vang += mult * cvars.shakey2 / 200.0;
+					}
 
 					for ( auto& HPBar : enemyHPDamageBarHandler[c].HPBars )
 					{
@@ -8337,7 +8377,7 @@ int main(int argc, char** argv)
 
 			// S.A.M Framework: per-player "impact frame" flash (e.g. on a shield block).
 			// Drawn over the world AND the HUD for each local player's viewport, so it reads
-			// as a full-screen pop that fades out. Inert in vanilla — screenFlashState returns
+			// as a full-screen pop that fades out. Inert in vanilla -- screenFlashState returns
 			// false for every player until a script calls sam_screen_flash / sam_impact_frame.
 			// style 0 = a plain colour fill; style 1 = the manga "impact burst": a colour pop
 			// plus radial speed lines converging on centre plus a bright core flare.
@@ -8364,7 +8404,7 @@ int main(int argc, char** argv)
 				const double halfW = cameras[samC].winw * 0.5;
 				const double halfH = cameras[samC].winh * 0.5;
 				const double maxR  = sqrt(halfW * halfW + halfH * halfH) * 1.06; // reach past corners
-				// deterministic per-ray hash — same geometry every frame (no strobing flicker).
+				// deterministic per-ray hash -- same geometry every frame (no strobing flicker).
 				auto samHash = [](unsigned n) -> double {
 					n = (n ^ 0x9e3779b9u) * 2654435761u; n ^= (n >> 15);
 					n *= 2246822519u; n ^= (n >> 13);
@@ -8396,7 +8436,7 @@ int main(int argc, char** argv)
 						drawLine(x0 - px, y0 - py, x1 - px, y1 - py, samLineCol, samFAb);
 					}
 				}
-				// 3) bright core flare — an 8-point star that shrinks as it fades, plus a solid core.
+				// 3) bright core flare -- an 8-point star that shrinks as it fades, plus a solid core.
 				const Uint32 samCoreCol = makeColor(255, 255, 255, 255);
 				const double flareR = maxR * (0.30 + 0.10 * (1.0 - samProg));
 				for ( int k = 0; k < 8; ++k )
@@ -8424,6 +8464,7 @@ int main(int argc, char** argv)
 			// of the three so a script can flash the screen and then land the image on top.
 			// Inert in vanilla: no player has an overlay, so this returns on its first
 			// branch without loading or decoding anything.
+			SAMView::drawPointers();
 			for ( int samC = 0; samC < MAXPLAYERS; ++samC )
 			{
 				if ( client_disconnected[samC] || !players[samC] || !players[samC]->isLocalPlayer() ) { continue; }

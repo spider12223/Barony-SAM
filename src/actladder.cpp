@@ -25,8 +25,6 @@
 #include "files.hpp"
 #include "items.hpp"
 #include "mod_tools.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp"
 #include "sam_event.hpp"      // SamEvent: one build, both runtimes
 #include "ui/MainMenu.hpp"
 #include "colors.hpp"
@@ -240,11 +238,11 @@ void actPortal(Entity* my)
 	int i, c;
 
 	// S.A.M decorative portal (sam_spawn_portal): skill[19]==1 marks a script-spawned
-	// portal that is purely visual — it animates and glows but is NEVER interactive and
+	// portal that is purely visual -- it animates and glows but is NEVER interactive and
 	// never descends anyone. skill[19]/[20] sit OUTSIDE the entire portal alias range
 	// (skill[0-18] = portalAmbience .. portalCustomLevelText8, see entity.hpp) and no
 	// portal behavior reads them, so newEntity zero-inits them and no real portal ever
-	// carries the marker — this guard is a pure no-op for every vanilla portal.
+	// carries the marker -- this guard is a pure no-op for every vanilla portal.
 	if ( my->skill[19] == 1 )
 	{
 		if ( !my->skill[20] )
@@ -624,23 +622,14 @@ void actWinningPortal(Entity* my)
 
 				if ( multiplayer != CLIENT )
 				{
-					SAMLua::Event ev;
+					SamEvent ev;
 					ev.setName("game.on_game_end");
 					ev.i("player", (long long)i);
 					ev.i("won", (long long)1);
 					ev.i("floor_reached", (long long)currentlevel);
 					ev.i("kills", (long long)gameStatistics[STATISTICS_TOTAL_KILLS]);
 					ev.i("time_played", (long long)ticks);
-					SAMLua::dispatchEvent(ev);
-
-					SAMJs::Event jsev;
-					jsev.setName("game.on_game_end");
-					jsev.i("player", (long long)i);
-					jsev.i("won", (long long)1);
-					jsev.i("floor_reached", (long long)currentlevel);
-					jsev.i("kills", (long long)gameStatistics[STATISTICS_TOTAL_KILLS]);
-					jsev.i("time_played", (long long)ticks);
-					SAMJs::dispatchEvent(jsev);
+					ev.fire();
 				}
 
 				Uint8 cutscene = 0;
@@ -898,23 +887,14 @@ void Entity::actExpansionEndGamePortal()
 
 				if ( multiplayer != CLIENT )
 				{
-					SAMLua::Event ev;
+					SamEvent ev;
 					ev.setName("game.on_game_end");
 					ev.i("player", (long long)i);
 					ev.i("won", (long long)1);
 					ev.i("floor_reached", (long long)currentlevel);
 					ev.i("kills", (long long)gameStatistics[STATISTICS_TOTAL_KILLS]);
 					ev.i("time_played", (long long)::ticks);
-					SAMLua::dispatchEvent(ev);
-
-					SAMJs::Event jsev;
-					jsev.setName("game.on_game_end");
-					jsev.i("player", (long long)i);
-					jsev.i("won", (long long)1);
-					jsev.i("floor_reached", (long long)currentlevel);
-					jsev.i("kills", (long long)gameStatistics[STATISTICS_TOTAL_KILLS]);
-					jsev.i("time_played", (long long)::ticks);
-					SAMJs::dispatchEvent(jsev);
+					ev.fire();
 				}
 
 				if ( multiplayer == SERVER )

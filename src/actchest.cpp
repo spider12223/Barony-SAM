@@ -13,6 +13,7 @@
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
+#include "sam_carry.hpp"   // S.A.M: stashes with a name
 #include "sam_event.hpp"   // world.on_before_chest_open
 #include "interface/interface.hpp"
 #include "items.hpp"
@@ -21,8 +22,6 @@
 #include "player.hpp"
 #include "prng.hpp"
 #include "mod_tools.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp"
 #include "sam_loot.hpp"       // S.A.M: chest-fill events, the roll context, the category draw
 #include <unordered_set>
 
@@ -888,21 +887,13 @@ void Entity::actChest()
 				{
 					samFoundChests.insert(getUID());
 
-					SAMLua::Event ev;
+					SamEvent ev;
 					ev.setName("world.on_chest_found");
 					ev.i("player", (long long)c);
 					ev.i("chest_uid", (long long)getUID());
 					ev.i("floor_x", (long long)(x / 16));
 					ev.i("floor_y", (long long)(y / 16));
-					SAMLua::dispatchEvent(ev);
-
-					SAMJs::Event jsev;
-					jsev.setName("world.on_chest_found");
-					jsev.i("player", (long long)c);
-					jsev.i("chest_uid", (long long)getUID());
-					jsev.i("floor_x", (long long)(x / 16));
-					jsev.i("floor_y", (long long)(y / 16));
-					SAMJs::dispatchEvent(jsev);
+					ev.fire();
 
 					break;
 				}
@@ -1112,7 +1103,7 @@ void Entity::actChest()
 				{
 					for ( int i = 0; i < MAXPLAYERS; ++i )
 					{
-						if ( openedChest[i] && openedChest[i]->chestVoidState != 0 )
+						if ( openedChest[i] && openedChest[i]->chestVoidState != 0 && SAMCarry::stash(openedChest[i]) == SAMCarry::stash(this) )
 						{
 							voidChestInUse = true;
 						}
@@ -1186,21 +1177,13 @@ void Entity::actChest()
 
 					if ( chestclicked >= 0 && multiplayer != CLIENT )
 					{
-						SAMLua::Event ev;
+						SamEvent ev;
 						ev.setName("player.on_chest_opened");
 						ev.i("player", (long long)chestclicked);
 						ev.i("chest_uid", (long long)getUID());
 						ev.i("floor_x", (long long)(x / 16));
 						ev.i("floor_y", (long long)(y / 16));
-						SAMLua::dispatchEvent(ev);
-
-						SAMJs::Event jsev;
-						jsev.setName("player.on_chest_opened");
-						jsev.i("player", (long long)chestclicked);
-						jsev.i("chest_uid", (long long)getUID());
-						jsev.i("floor_x", (long long)(x / 16));
-						jsev.i("floor_y", (long long)(y / 16));
-						SAMJs::dispatchEvent(jsev);
+						ev.fire();
 					}
 					}   // if ( samChestAllowed )
 				}
@@ -1813,7 +1796,7 @@ list_t* Entity::getChestInventoryList()
 	{
 		if ( chestVoidState != 0 )
 		{
-			return &stats[0]->void_chest_inventory;
+			return SAMCarry::stash(this);
 		}
 		else
 		{
@@ -1882,7 +1865,7 @@ Item* Entity::addItemToVoidChestServer(int player, Item* item, bool forceNewStac
 	node_t* t_node = NULL;
 
 	//Add the item to the chest's inventory.
-	list_t* inventory = &stats[0]->void_chest_inventory;
+	list_t* inventory = SAMCarry::stashOpenBy(player);
 
 	if ( !inventory )
 	{
@@ -1892,7 +1875,7 @@ Item* Entity::addItemToVoidChestServer(int player, Item* item, bool forceNewStac
 	bool voidChestInUse = false;
 	for ( int i = 0; i < MAXPLAYERS; ++i )
 	{
-		if ( openedChest[i] && openedChest[i]->chestVoidState != 0 && i != player )
+		if ( openedChest[i] && openedChest[i]->chestVoidState != 0 && i != player && SAMCarry::stash(openedChest[i]) == inventory )
 		{
 			voidChestInUse = true;
 			break;
@@ -2112,7 +2095,7 @@ bool Entity::removeItemFromVoidChestServer(int player, Item* item, int count)
 	Item* item2 = NULL;
 	node_t* t_node = NULL;
 
-	list_t* inventory = &stats[0]->void_chest_inventory;
+	list_t* inventory = SAMCarry::stashOpenBy(player);
 	if ( !inventory )
 	{
 		return false;

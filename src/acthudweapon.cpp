@@ -13,6 +13,7 @@
 #include "game.hpp"
 #include "stat.hpp"
 #include "items.hpp"
+#include "sam_bodies.hpp"
 #include "sam_classes.hpp" // S.A.M whole-body classes (jet): suppress the first-person arm/weapon
 #include "sam_items.hpp"   // "worn_like": a mod's gloves show as a vanilla pair in first person
 #include "sam_races.hpp"   // S.A.M custom races: the first-person arm you see of yourself
@@ -164,7 +165,7 @@ void actHudArm(Entity* my)
 	HUD_LASTSHAPESHIFT_FORM = playerRace;
 
 	// S.A.M whole-body class (e.g. a jet): the player IS a vehicle, so there is no
-	// first-person humanoid arm — hide it entirely.
+	// first-person humanoid arm -- hide it entirely.
 	if ( !intro && SAMClasses::bodyModelFor(client_classes[HUDARM_PLAYERNUM]) >= 0 )
 	{
 		my->flags[INVISIBLE] = true;
@@ -174,6 +175,7 @@ void actHudArm(Entity* my)
 	bool noGloves = false;
 	bool hideWeapon = false;
 	if (stats[HUDARM_PLAYERNUM]->gloves == nullptr
+		|| SAMBodies::modelForEntity(my) > 0 // S.A.M: the hands of sam_set_player_body show while a weapon is held too
 		|| playerRace == SPIDER
 		|| playerRace == RAT
 		|| playerRace == CREATURE_IMP
@@ -668,7 +670,7 @@ static void samHudWeaponStep(Entity* my)
 		{
 			if ( stats[HUDWEAPON_PLAYERNUM]->weapon )
 			{
-				if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == TOOL_WHIP )
+				if ( samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == TOOL_WHIP )
 				{
 					my->scalex = 0.6;
 					my->scaley = 0.6;
@@ -710,7 +712,7 @@ static void samHudWeaponStep(Entity* my)
 			}
 			my->sprite = itemModelFirstperson(stats[HUDWEAPON_PLAYERNUM]->weapon);
 
-			if ( bowIsBeingDrawn && !(stats[HUDWEAPON_PLAYERNUM]->weapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW) )
+			if ( bowIsBeingDrawn && !(stats[HUDWEAPON_PLAYERNUM]->weapon && samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW) )
 			{
 				HUDWEAPON_SHOOTING_RANGED_WEAPON = RANGED_ANIM_BEING_DRAWN;
 				if ( (my->ticks - bowStartDrawingTick) >= bowDrawBaseTicks / 4 )
@@ -718,18 +720,18 @@ static void samHudWeaponStep(Entity* my)
 					if ( rangedweapon )
 					{
 						if ( stats[HUDWEAPON_PLAYERNUM]->weapon
-							&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != CROSSBOW
+							&& samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) != CROSSBOW
 							&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != BLACKIRON_CROSSBOW )
 						{
-							my->sprite++;
+							my->sprite = SAMItems::attackModel(my->sprite, my->sprite + 1, true);
 						}
 						HUDWEAPON_SHOOTING_RANGED_WEAPON = RANGED_ANIM_FIRED;
 					}
 				}
 			}
 			else if ( stats[HUDWEAPON_PLAYERNUM]->weapon 
-				&& (stats[HUDWEAPON_PLAYERNUM]->weapon->type == CROSSBOW 
-					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW
+				&& (samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == CROSSBOW 
+					|| samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW
 					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BLACKIRON_CROSSBOW) )
 			{
 				HUDWEAPON_SHOOTING_RANGED_WEAPON = RANGED_ANIM_BEING_DRAWN;
@@ -744,7 +746,7 @@ static void samHudWeaponStep(Entity* my)
 						// force a reload animation.
 						HUDWEAPON_CROSSBOW_RELOAD_ANIMATION = CROSSBOW_ANIM_RELOAD_START;
 						HUDWEAPON_CHOP = CROSSBOW_CHOP_RELOAD_START;
-						if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW )
+						if ( samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW )
 						{
 #ifdef SOUND
 							bowDrawingSoundChannel = playSound(410, 64);
@@ -758,13 +760,13 @@ static void samHudWeaponStep(Entity* my)
 				{
 					if ( HUDWEAPON_CHOP == CROSSBOW_CHOP_RELOAD_START )
 					{
-						if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == CROSSBOW )
+						if ( samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == CROSSBOW )
 						{
-							my->sprite = 975; // model has been "fired" and the bowstring not pulled back
+							my->sprite = SAMItems::attackModel(my->sprite, 975, true); // model has been "fired" and the bowstring not pulled back
 						}
-						else if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW )
+						else if ( samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW )
 						{
-							my->sprite = 987;
+							my->sprite = SAMItems::attackModel(my->sprite, 987, true);
 						}
 						else if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == BLACKIRON_CROSSBOW )
 						{
@@ -773,11 +775,11 @@ static void samHudWeaponStep(Entity* my)
 					}
 					else if ( HUDWEAPON_CHOP == CROSSBOW_CHOP_RELOAD_ENDING )
 					{
-						if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW )
+						if ( samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW )
 						{
 							if ( HUDWEAPON_CROSSBOW_RELOAD_ANIMATION == CROSSBOW_ANIM_HEAVY_RELOAD_MIDPOINT )
 							{
-								my->sprite = 985;
+								my->sprite = SAMItems::attackModel(my->sprite, 985, true);
 							}
 						}
 					}
@@ -799,13 +801,19 @@ static void samHudWeaponStep(Entity* my)
 				my->flags[INVISIBLE] = false;
 				if ( parent != NULL )
 				{
-					parent->flags[INVISIBLE] = true;
+					// S.A.M: the hands of sam_set_player_body stay in view; the weapon is what is not drawn
+					parent->flags[INVISIBLE] = SAMBodies::modelForEntity(parent) <= 0;
 					parent->flags[INVISIBLE_DITHER] = false;
 				}
 				if ( players[HUDWEAPON_PLAYERNUM]->entity->isInvisible() )
 				{
 					my->flags[INVISIBLE] = true;
 					my->flags[INVISIBLE_DITHER] = true;
+					if ( parent != NULL && !parent->flags[INVISIBLE] )
+					{
+						parent->flags[INVISIBLE] = true;
+						parent->flags[INVISIBLE_DITHER] = true;
+					}
 				}
 			}
 		}
@@ -871,7 +879,7 @@ static void samHudWeaponStep(Entity* my)
 		&& (itemCategory(stats[HUDWEAPON_PLAYERNUM]->weapon) == THROWN || itemCategory(stats[HUDWEAPON_PLAYERNUM]->weapon) == GEM
 			|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == FOOD_CREAMPIE || stats[HUDWEAPON_PLAYERNUM]->weapon->type == TOOL_DUCK);
 	bool castStrikeAnimation = (players[HUDWEAPON_PLAYERNUM]->entity->skill[9] == MONSTER_POSE_SPECIAL_WINDUP1);
-	bool flail = !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == STEEL_FLAIL;
+	bool flail = !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon && samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == STEEL_FLAIL;
 
 	// weapon switch animation
 	if ( players[HUDWEAPON_PLAYERNUM]->hud.weaponSwitch )
@@ -880,8 +888,8 @@ static void samHudWeaponStep(Entity* my)
 		if ( !hideWeapon )
 		{
 			if ( stats[HUDWEAPON_PLAYERNUM]->weapon 
-				&& (stats[HUDWEAPON_PLAYERNUM]->weapon->type == CROSSBOW 
-					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW
+				&& (samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == CROSSBOW 
+					|| samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW
 					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BLACKIRON_CROSSBOW) )
 			{
 				swingweapon = false;
@@ -897,7 +905,7 @@ static void samHudWeaponStep(Entity* my)
 
 				if ( rangedWeaponUseQuiverOnAttack(stats[HUDWEAPON_PLAYERNUM]) )
 				{
-					if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW )
+					if ( samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW )
 					{
 #ifdef SOUND
 						bowDrawingSoundChannel = playSound(410, 64);
@@ -923,7 +931,7 @@ static void samHudWeaponStep(Entity* my)
 					HUDWEAPON_CROSSBOW_RELOAD_ANIMATION = CROSSBOW_ANIM_RELOAD_START;
 					HUDWEAPON_CHOP = CROSSBOW_CHOP_RELOAD_START;
 					HUDWEAPON_MOVEX = -1;
-					if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW )
+					if ( samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW )
 					{
 #ifdef SOUND
 						bowDrawingSoundChannel = playSound(410, 64);
@@ -955,8 +963,8 @@ static void samHudWeaponStep(Entity* my)
 			}
 
 			if ( rangedweapon && stats[HUDWEAPON_PLAYERNUM]->weapon
-				&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != CROSSBOW
-				&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != HEAVY_CROSSBOW
+				&& samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) != CROSSBOW
+				&& samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) != HEAVY_CROSSBOW
 				&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != BLACKIRON_CROSSBOW
 				)
 			{
@@ -999,8 +1007,8 @@ static void samHudWeaponStep(Entity* my)
 	Uint32 bowFireRate = bowDrawBaseTicks;
 	bool shakeRangedWeapon = false;
 	if ( rangedweapon && stats[HUDWEAPON_PLAYERNUM]->weapon
-		&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != CROSSBOW
-		&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != HEAVY_CROSSBOW
+		&& samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) != CROSSBOW
+		&& samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) != HEAVY_CROSSBOW
 		&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != BLACKIRON_CROSSBOW
 		&& !hideWeapon )
 	{
@@ -1059,7 +1067,7 @@ static void samHudWeaponStep(Entity* my)
 	// check bow drawing attack and if defending/not firing cancel the SFX.
 	if ( rangedweapon && bowIsBeingDrawn && !stats[HUDWEAPON_PLAYERNUM]->defending && !hideWeapon )
 	{
-		if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW )
+		if ( samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW )
 		{
 			bowFireRate = bowDrawBaseTicks * (rangedAttackGetSpeedModifier(stats[HUDWEAPON_PLAYERNUM]));
 		}
@@ -1092,7 +1100,7 @@ static void samHudWeaponStep(Entity* my)
 		bowFire = false;
 		bowIsBeingDrawn = false;
 		bool stopSound = true;
-		if ( stats[HUDWEAPON_PLAYERNUM]->weapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW
+		if ( stats[HUDWEAPON_PLAYERNUM]->weapon && samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW
 			&& !stats[HUDWEAPON_PLAYERNUM]->defending && !hideWeapon )
 		{
 #ifdef SOUND
@@ -1133,10 +1141,10 @@ static void samHudWeaponStep(Entity* my)
 		}
 	}
 
-	bool whip = !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == TOOL_WHIP;
+	bool whip = !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon && samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == TOOL_WHIP;
 	bool bearTrap = !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == TOOL_BEARTRAP;
-	bool rapier = stats[HUDWEAPON_PLAYERNUM]->weapon && !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == RAPIER;
-	bool claymore = stats[HUDWEAPON_PLAYERNUM]->weapon && !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == CLAYMORE_SWORD;
+	bool rapier = stats[HUDWEAPON_PLAYERNUM]->weapon && !hideWeapon && samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == RAPIER;
+	bool claymore = stats[HUDWEAPON_PLAYERNUM]->weapon && !hideWeapon && samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == CLAYMORE_SWORD;
 
 	// main animation
 	if ( HUDWEAPON_CHOP == 0 )
@@ -1161,7 +1169,7 @@ static void samHudWeaponStep(Entity* my)
 			}
 		}
 		else if ( swingweapon && throwGimpTimer > 0 && stats[HUDWEAPON_PLAYERNUM]->weapon && !hideWeapon &&
-			( stats[HUDWEAPON_PLAYERNUM]->weapon->type == CROSSBOW
+			( samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == CROSSBOW
 				|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BLACKIRON_CROSSBOW
 				|| itemCategory(stats[HUDWEAPON_PLAYERNUM]->weapon) == POTION
 				|| itemCategory(stats[HUDWEAPON_PLAYERNUM]->weapon) == GEM
@@ -1172,8 +1180,8 @@ static void samHudWeaponStep(Entity* my)
 			ignoreAttack = true;
 		}
 		else if ( swingweapon && bowGimpTimer > 0 && rangedweapon && stats[HUDWEAPON_PLAYERNUM]->weapon
-			&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != CROSSBOW
-			&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != HEAVY_CROSSBOW
+			&& samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) != CROSSBOW
+			&& samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) != HEAVY_CROSSBOW
 			&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != BLACKIRON_CROSSBOW
 			&& !hideWeapon )
 		{
@@ -1246,7 +1254,7 @@ static void samHudWeaponStep(Entity* my)
 					{
 						pickaxeGimpTimer = 40;
 					}
-					if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == IRON_SPEAR 
+					if ( samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == IRON_SPEAR 
 						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == ARTIFACT_SPEAR
 						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BONE_SPEAR
 						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == SILVER_GLAIVE
@@ -1266,14 +1274,14 @@ static void samHudWeaponStep(Entity* my)
 					}
 					else if ( rangedweapon )
 					{
-						if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == SLING
-							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == SHORTBOW
+						if ( samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == SLING
+							|| samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == SHORTBOW
 							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BONE_SHORTBOW
 							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == ARTIFACT_BOW
-							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == LONGBOW
+							|| samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == LONGBOW
 							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BRANCH_BOW
 							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BRANCH_BOW_INFECTED
-							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == COMPOUND_BOW )
+							|| samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == COMPOUND_BOW )
 						{
 							if ( !stats[HUDWEAPON_PLAYERNUM]->defending && !throwGimpTimer )
 							{
@@ -1406,7 +1414,7 @@ static void samHudWeaponStep(Entity* my)
 							if ( throwGimpTimer == 0 )
 							{
 								doAttack = true;
-								bool heavyCrossbow = stats[HUDWEAPON_PLAYERNUM]->weapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW;
+								bool heavyCrossbow = stats[HUDWEAPON_PLAYERNUM]->weapon && samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW;
 
 								if ( heavyCrossbow )
 								{
@@ -1438,7 +1446,7 @@ static void samHudWeaponStep(Entity* my)
 
 									// set delay before crossbow can fire again
 									throwGimpTimer = 40;
-									if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == CROSSBOW
+									if ( samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == CROSSBOW
 										|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BLACKIRON_CROSSBOW )
 									{
 										throwGimpTimer *= rangedAttackGetSpeedModifier(stats[HUDWEAPON_PLAYERNUM]);
@@ -1734,14 +1742,14 @@ static void samHudWeaponStep(Entity* my)
 				if ( stats[HUDWEAPON_PLAYERNUM]->weapon || hideWeapon )
 				{
 					if ( !hideWeapon &&
-						(stats[HUDWEAPON_PLAYERNUM]->weapon->type == SLING
-							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == SHORTBOW
+						(samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == SLING
+							|| samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == SHORTBOW
 							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BONE_SHORTBOW
 							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == ARTIFACT_BOW
-							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == LONGBOW
+							|| samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == LONGBOW
 							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BRANCH_BOW
 							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BRANCH_BOW_INFECTED
-							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == COMPOUND_BOW) )
+							|| samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == COMPOUND_BOW) )
 					{
 						// not drawing bow anymore, reset.
 						bowIsBeingDrawn = false;
@@ -2065,8 +2073,8 @@ static void samHudWeaponStep(Entity* my)
 							players[HUDWEAPON_PLAYERNUM]->entity->attack(1, HUDWEAPON_CHARGE, nullptr);
 						}
 						if ( stats[HUDWEAPON_PLAYERNUM]->weapon
-							&& (stats[HUDWEAPON_PLAYERNUM]->weapon->type == CROSSBOW 
-								|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW
+							&& (samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == CROSSBOW 
+								|| samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW
 								|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BLACKIRON_CROSSBOW) )
 						{
 							throwGimpTimer = 40; // fix for swapping weapon to crossbow while charging.
@@ -2151,7 +2159,7 @@ static void samHudWeaponStep(Entity* my)
 			}
 			if ( HUDWEAPON_PITCH >= PI / 8 )
 			{
-				my->sprite = items[TOOL_WHIP].fpindex + 1;
+				my->sprite = SAMItems::attackModel(my->sprite, items[TOOL_WHIP].fpindex + 1, true);
 			}
 			if ( HUDWEAPON_YAW > -.1 )
 			{
@@ -2228,9 +2236,9 @@ static void samHudWeaponStep(Entity* my)
 					&& !(item->type >= ARTIFACT_ORB_BLUE && item->type <= ARTIFACT_ORB_GREEN)
 					&& !(itemIsThrowableTinkerTool(item))
 					&& item->type != TOOL_DUCK
-					&& item->type != RAPIER
-					&& item->type != TOOL_WHIP
-					&& item->type != STEEL_FLAIL )
+					&& samAttackLike(item->type) != RAPIER
+					&& samAttackLike(item->type) != TOOL_WHIP
+					&& samAttackLike(item->type) != STEEL_FLAIL )
 				{
 					if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type != TOOL_PICKAXE && itemCategory(item) != THROWN )
 					{
@@ -2272,14 +2280,14 @@ static void samHudWeaponStep(Entity* my)
 		{
 			if (stats[HUDWEAPON_PLAYERNUM]->weapon && !hideWeapon )
 			{
-				if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == SLING
-					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == SHORTBOW
+				if ( samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == SLING
+					|| samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == SHORTBOW
 					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BONE_SHORTBOW
 					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == ARTIFACT_BOW
-					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == LONGBOW
+					|| samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == LONGBOW
 					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BRANCH_BOW
 					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BRANCH_BOW_INFECTED
-					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == COMPOUND_BOW )
+					|| samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == COMPOUND_BOW )
 				{
 					if (bowFire)
 					{
@@ -2462,8 +2470,8 @@ static void samHudWeaponStep(Entity* my)
 						players[HUDWEAPON_PLAYERNUM]->entity->attack(2, HUDWEAPON_CHARGE, nullptr);
 					}
 					if ( stats[HUDWEAPON_PLAYERNUM]->weapon
-						&& (stats[HUDWEAPON_PLAYERNUM]->weapon->type == CROSSBOW 
-							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW
+						&& (samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == CROSSBOW 
+							|| samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW
 							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BLACKIRON_CROSSBOW) )
 					{
 						throwGimpTimer = 40; // fix for swapping weapon to crossbow while charging.
@@ -2494,7 +2502,7 @@ static void samHudWeaponStep(Entity* my)
 	{
 		if ( whip )
 		{
-			if ( HUDWEAPON_WHIP_ANGLE == 0 && my->sprite == items[TOOL_WHIP].fpindex )
+			if ( HUDWEAPON_WHIP_ANGLE == 0 && SAMItems::likeModel(my->sprite, true) == items[TOOL_WHIP].fpindex )
 			{
 				HUDWEAPON_WHIP_ANGLE = 1;
 				HUDWEAPON_PITCH = 3 * PI / 8;	// convert from whip.vox to whip_attack.vox
@@ -2503,7 +2511,7 @@ static void samHudWeaponStep(Entity* my)
 
 			if ( HUDWEAPON_WHIP_ANGLE >= 1 )
 			{
-				my->sprite = items[TOOL_WHIP].fpindex + 1;
+				my->sprite = SAMItems::attackModel(my->sprite, items[TOOL_WHIP].fpindex + 1, true);
 			}
 
 			real_t animationMul = 0.8;
@@ -2513,7 +2521,7 @@ static void samHudWeaponStep(Entity* my)
 			HUDWEAPON_YAW += .35 * animationMul;
 			if ( HUDWEAPON_YAW > PI / 4 )
 			{
-				my->sprite = items[TOOL_WHIP].fpindex;
+				my->sprite = SAMItems::attackModel(my->sprite, items[TOOL_WHIP].fpindex, true);
 				HUDWEAPON_PITCH = PI / 8;	// convert from whip_attack.vox to whip.vox
 				HUDWEAPON_YAW = PI / 2;		// convert from whip_attack.vox to whip.vox
 				HUDWEAPON_CHOP++;
@@ -2558,7 +2566,7 @@ static void samHudWeaponStep(Entity* my)
 					HUDWEAPON_CHOP = 1;
 				}
 				else*/ 
-				if ( weaponSkill == PRO_SWORD || stats[HUDWEAPON_PLAYERNUM]->weapon->type == STEEL_HALBERD )
+				if ( weaponSkill == PRO_SWORD || samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == STEEL_HALBERD )
 				{
 					HUDWEAPON_CHOP = 7;  // swords + halberds can stab
 				}
@@ -2734,8 +2742,8 @@ static void samHudWeaponStep(Entity* my)
 						}
 					}
 					if ( stats[HUDWEAPON_PLAYERNUM]->weapon
-						&& (stats[HUDWEAPON_PLAYERNUM]->weapon->type == CROSSBOW 
-							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW
+						&& (samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == CROSSBOW 
+							|| samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW
 							|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BLACKIRON_CROSSBOW) )
 					{
 						throwGimpTimer = 40; // fix for swapping weapon to crossbow while charging.
@@ -2830,7 +2838,7 @@ static void samHudWeaponStep(Entity* my)
 					else if ( stats[HUDWEAPON_PLAYERNUM]->weapon
 						&& itemCategory(stats[HUDWEAPON_PLAYERNUM]->weapon) != MAGICSTAFF
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != CRYSTAL_SPEAR 
-						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != IRON_SPEAR 
+						&& samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) != IRON_SPEAR 
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != BLACKIRON_TRIDENT
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != BONE_SPEAR
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != SILVER_GLAIVE
@@ -3150,7 +3158,7 @@ static void samHudWeaponStep(Entity* my)
 		{
 			real_t reloadSpeed = 1.0;
 			if ( stats[HUDWEAPON_PLAYERNUM]->weapon 
-				&& (stats[HUDWEAPON_PLAYERNUM]->weapon->type == CROSSBOW
+				&& (samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == CROSSBOW
 					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BLACKIRON_CROSSBOW) )
 			{
 				reloadSpeed += 5 * std::max(0.0, 1.0 - rangedAttackGetSpeedModifier(stats[HUDWEAPON_PLAYERNUM]));
@@ -3159,7 +3167,7 @@ static void samHudWeaponStep(Entity* my)
 			if ( HUDWEAPON_MOVEX > -1 )
 			{
 				if ( HUDWEAPON_CROSSBOW_RELOAD_ANIMATION == CROSSBOW_ANIM_SHOOT
-					&& stats[HUDWEAPON_PLAYERNUM]->weapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW )
+					&& stats[HUDWEAPON_PLAYERNUM]->weapon && samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW )
 				{
 #ifdef SOUND
 					bowDrawingSoundChannel = playSound(410, 64);
@@ -3176,7 +3184,7 @@ static void samHudWeaponStep(Entity* my)
 				}
 				if ( HUDWEAPON_MOVEZ > targetZ )
 				{
-					if ( stats[HUDWEAPON_PLAYERNUM]->weapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW )
+					if ( stats[HUDWEAPON_PLAYERNUM]->weapon && samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW )
 					{
 						HUDWEAPON_CROSSBOW_RELOAD_ANIMATION = CROSSBOW_ANIM_HEAVY_RELOAD_MIDPOINT;
 					}
@@ -3232,7 +3240,7 @@ static void samHudWeaponStep(Entity* my)
 		{
 			HUDWEAPON_MOVEZ = std::max<real_t>(HUDWEAPON_MOVEZ - 0.2, 1);
 		}
-		if ( stats[HUDWEAPON_PLAYERNUM]->weapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW )
+		if ( stats[HUDWEAPON_PLAYERNUM]->weapon && samAttackLike(stats[HUDWEAPON_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW )
 		{
 			real_t reloadSpeed = 1.0;
 			if ( rangedAttackGetSpeedModifier(stats[HUDWEAPON_PLAYERNUM]) < 0.125 )
@@ -3838,11 +3846,11 @@ static void samHudWeaponStep(Entity* my)
 			{
 				defaultpitch = -PI / 8.f;
 			}
-			else if ( item->type == TOOL_WHIP )
+			else if ( samAttackLike(item->type) == TOOL_WHIP )
 			{
 				defaultpitch = -PI / 8.f;
 			}
-			if ( item->type == CROSSBOW || item->type == HEAVY_CROSSBOW || item->type == BLACKIRON_CROSSBOW )
+			if ( samAttackLike(item->type) == CROSSBOW || samAttackLike(item->type) == HEAVY_CROSSBOW || item->type == BLACKIRON_CROSSBOW )
 			{
 				my->x = 6 + HUDWEAPON_MOVEX;
 				my->y = 1.5 + HUDWEAPON_MOVEY;
@@ -3862,14 +3870,14 @@ static void samHudWeaponStep(Entity* my)
 				my->roll = HUDWEAPON_ROLL + (PI / 2) * (itemCategory(item) == POTION);
 				my->focalx = 0;
 			}
-			else if ( item->type == SLING
-				|| item->type == SHORTBOW
+			else if ( samAttackLike(item->type) == SLING
+				|| samAttackLike(item->type) == SHORTBOW
 				|| item->type == BONE_SHORTBOW
 				|| item->type == ARTIFACT_BOW
-				|| item->type == LONGBOW
+				|| samAttackLike(item->type) == LONGBOW
 				|| item->type == BRANCH_BOW
 				|| item->type == BRANCH_BOW_INFECTED
-				|| item->type == COMPOUND_BOW )
+				|| samAttackLike(item->type) == COMPOUND_BOW )
 			{
 				my->x = 6 + HUDWEAPON_MOVEX;
 				my->y = 3 + HUDWEAPON_MOVEY;
@@ -3878,7 +3886,7 @@ static void samHudWeaponStep(Entity* my)
 				my->pitch = HUDWEAPON_PITCH - camera_shakey2 / 200.f;
 				my->roll = HUDWEAPON_ROLL;
 			}
-			else if ( item->type == TOOL_WHIP )
+			else if ( samAttackLike(item->type) == TOOL_WHIP )
 			{
 				my->x = 6 + HUDWEAPON_MOVEX + 5;
 				my->y = 3 + HUDWEAPON_MOVEY - 0.5 + 1;
@@ -3886,7 +3894,7 @@ static void samHudWeaponStep(Entity* my)
 				my->z = (cameras[HUDWEAPON_PLAYERNUM].z * .5 - players[HUDWEAPON_PLAYERNUM]->entity->z) + 7 + HUDWEAPON_MOVEZ;
 				my->yaw = HUDWEAPON_YAW - camera_shakex2;
 				my->pitch = defaultpitch + HUDWEAPON_PITCH - camera_shakey2 / 200.f;
-				if ( my->sprite == items[TOOL_WHIP].fpindex + 1 )
+				if ( SAMItems::likeModel(my->sprite, true) == items[TOOL_WHIP].fpindex + 1 )
 				{
 					my->pitch -= PI / 4;
 					my->focalx = 10 + (HUDWEAPON_CHOP == 5 ? 4 : 0);
@@ -4529,7 +4537,7 @@ void actHudShield(Entity* my)
 	}
 
 	bool crossbow = (stats[HUDSHIELD_PLAYERNUM]->weapon 
-		&& (stats[HUDSHIELD_PLAYERNUM]->weapon->type == CROSSBOW || stats[HUDSHIELD_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW
+		&& (samAttackLike(stats[HUDSHIELD_PLAYERNUM]->weapon->type) == CROSSBOW || samAttackLike(stats[HUDSHIELD_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW
 			|| stats[HUDSHIELD_PLAYERNUM]->weapon->type == BLACKIRON_CROSSBOW) );
 	bool doCrossbowReloadAnimation = false;
 	bool doBowReload = false;
@@ -4546,7 +4554,7 @@ void actHudShield(Entity* my)
 				if ( rangedWeaponUseQuiverOnAttack(stats[HUDSHIELD_PLAYERNUM]) )
 				{
 					doCrossbowReloadAnimation = true;
-					if ( stats[HUDSHIELD_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW )
+					if ( samAttackLike(stats[HUDSHIELD_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW )
 					{
 						playSound(410, 64);
 					}
@@ -4727,13 +4735,13 @@ void actHudShield(Entity* my)
 			targetZ = -2.75;
 			targetX = 2.75;
 
-			if ( hudweapon && stats[HUDSHIELD_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW )
+			if ( hudweapon && samAttackLike(stats[HUDSHIELD_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW )
 			{
-				if ( hudweapon->sprite == items[HEAVY_CROSSBOW].fpindex - 1 )
+				if ( SAMItems::likeModel(hudweapon->sprite, true) == items[HEAVY_CROSSBOW].fpindex - 1 )
 				{
 					targetX += 1;
 				}
-				else if ( hudweapon->sprite == items[HEAVY_CROSSBOW].fpindex )
+				else if ( SAMItems::likeModel(hudweapon->sprite, true) == items[HEAVY_CROSSBOW].fpindex )
 				{
 					targetX += -1.5;
 					if ( HUDSHIELD_MOVEX < targetX )
@@ -5245,7 +5253,7 @@ void actHudAdditional2(Entity* my)
 			return;
 		}
 
-		if ( !(stats[HUDADDITIONAL_PLAYERNUM]->weapon && stats[HUDADDITIONAL_PLAYERNUM]->weapon->type == STEEL_FLAIL) )
+		if ( !(stats[HUDADDITIONAL_PLAYERNUM]->weapon && samAttackLike(stats[HUDADDITIONAL_PLAYERNUM]->weapon->type) == STEEL_FLAIL) )
 		{
 			my->flags[INVISIBLE] = true;
 			my->flags[INVISIBLE_DITHER] = false;
@@ -5750,20 +5758,20 @@ void actHudArrowModel(Entity* my)
 	bool bow = false;
 	bool crossbow = false;
 	if ( stats[HUDSHIELD_PLAYERNUM]->weapon
-		&& (stats[HUDSHIELD_PLAYERNUM]->weapon->type == SHORTBOW
+		&& (samAttackLike(stats[HUDSHIELD_PLAYERNUM]->weapon->type) == SHORTBOW
 			|| stats[HUDSHIELD_PLAYERNUM]->weapon->type == BONE_SHORTBOW
-			|| stats[HUDSHIELD_PLAYERNUM]->weapon->type == LONGBOW
+			|| samAttackLike(stats[HUDSHIELD_PLAYERNUM]->weapon->type) == LONGBOW
 			|| stats[HUDSHIELD_PLAYERNUM]->weapon->type == BRANCH_BOW
 			|| stats[HUDSHIELD_PLAYERNUM]->weapon->type == BRANCH_BOW_INFECTED
 			|| stats[HUDSHIELD_PLAYERNUM]->weapon->type == ARTIFACT_BOW
-			|| stats[HUDSHIELD_PLAYERNUM]->weapon->type == COMPOUND_BOW )
+			|| samAttackLike(stats[HUDSHIELD_PLAYERNUM]->weapon->type) == COMPOUND_BOW )
 		)
 	{
 		bow = true;
 	}
 	else if ( stats[HUDSHIELD_PLAYERNUM]->weapon
-		&& (stats[HUDSHIELD_PLAYERNUM]->weapon->type == CROSSBOW 
-			|| stats[HUDSHIELD_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW
+		&& (samAttackLike(stats[HUDSHIELD_PLAYERNUM]->weapon->type) == CROSSBOW 
+			|| samAttackLike(stats[HUDSHIELD_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW
 			|| stats[HUDSHIELD_PLAYERNUM]->weapon->type == BLACKIRON_CROSSBOW) )
 	{
 		crossbow = true;
@@ -5836,17 +5844,17 @@ void actHudArrowModel(Entity* my)
 			my->flags[INVISIBLE] = true;
 			return;
 		}
-		if ( stats[HUDSHIELD_PLAYERNUM]->weapon->type == CROSSBOW )
+		if ( samAttackLike(stats[HUDSHIELD_PLAYERNUM]->weapon->type) == CROSSBOW )
 		{
-			if ( hudweapon->sprite != items[CROSSBOW].fpindex )
+			if ( SAMItems::likeModel(hudweapon->sprite, true) != items[CROSSBOW].fpindex )
 			{
 				my->flags[INVISIBLE] = true;
 				return;
 			}
 		}
-		if ( stats[HUDSHIELD_PLAYERNUM]->weapon->type == HEAVY_CROSSBOW )
+		if ( samAttackLike(stats[HUDSHIELD_PLAYERNUM]->weapon->type) == HEAVY_CROSSBOW )
 		{
-			if ( hudweapon->sprite == items[HEAVY_CROSSBOW].fpindex + 1 )
+			if ( SAMItems::likeModel(hudweapon->sprite, true) == items[HEAVY_CROSSBOW].fpindex + 1 )
 			{
 				my->flags[INVISIBLE] = true;
 				return;
@@ -5935,7 +5943,7 @@ void actHudArrowModel(Entity* my)
 	my->roll = hudweapon->roll;
 
 	my->focalx = hudweapon->focalx - 0.125;
-	if ( hudweapon->sprite == items[COMPOUND_BOW].fpindex + 1 )
+	if ( SAMItems::likeModel(hudweapon->sprite, true) == items[COMPOUND_BOW].fpindex + 1 )
 	{
 		my->focalx += 0.125; // shorter bowstring on compound bow, push arrow forward.
 	}
@@ -5944,7 +5952,7 @@ void actHudArrowModel(Entity* my)
 
 	if ( crossbow )
 	{
-		if ( hudweapon->sprite == items[CROSSBOW].fpindex )
+		if ( SAMItems::likeModel(hudweapon->sprite, true) == items[CROSSBOW].fpindex )
 		{
 			my->focalx += 3.5;
 			my->focaly += 0.25;
@@ -5956,13 +5964,13 @@ void actHudArrowModel(Entity* my)
 			my->focaly += 0.25;
 			my->focalz += -0.25;
 		}
-		else if ( hudweapon->sprite == items[HEAVY_CROSSBOW].fpindex || hudweapon->sprite == items[HEAVY_CROSSBOW].fpindex - 1 )
+		else if ( SAMItems::likeModel(hudweapon->sprite, true) == items[HEAVY_CROSSBOW].fpindex || SAMItems::likeModel(hudweapon->sprite, true) == items[HEAVY_CROSSBOW].fpindex - 1 )
 		{
 			my->focalx += 4.5;
 			my->focaly += 0.25;
 			my->focalz += -0.25;
 
-			if ( hudweapon->sprite == items[HEAVY_CROSSBOW].fpindex )
+			if ( SAMItems::likeModel(hudweapon->sprite, true) == items[HEAVY_CROSSBOW].fpindex )
 			{
 				my->focalx -= 2;
 			}

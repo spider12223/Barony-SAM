@@ -19,8 +19,7 @@
 #include "net.hpp"
 #include "prng.hpp"
 #include "mod_tools.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp"
+#include "sam_event.hpp" // S.A.M scripting hooks
 
 /*-------------------------------------------------------------------------------
 
@@ -205,28 +204,22 @@ void actArrowTrap(Entity* my)
 			ARROWTRAP_FIRED++;
 			ARROWTRAP_REFIRE = 5;
 
+			// S.A.M scripting hook: a mod may refuse the shot or change how hard it hits
+			Sint32 samDamage = 17 + (currentlevel >= 10 ? currentlevel - 10 : 0);
 			if ( multiplayer != CLIENT )
 			{
-				const long long samPlayer = (targetToAutoHit && targetToAutoHit->behavior == &actPlayer) ? targetToAutoHit->skill[2] : -1;
-				const long long samDamage = 17 + (currentlevel >= 10 ? currentlevel - 10 : 0);
-
-				SAMLua::Event ev;
-				ev.setName("world.on_trap_triggered");
-				ev.s("trap_type", std::string("arrow"));
-				ev.i("player", (long long)samPlayer);
-				ev.i("floor_x", (long long)(my->x / 16));
-				ev.i("floor_y", (long long)(my->y / 16));
-				ev.i("damage", (long long)samDamage);
-				SAMLua::dispatchEvent(ev);
-
-				SAMJs::Event jsev;
-				jsev.setName("world.on_trap_triggered");
-				jsev.s("trap_type", std::string("arrow"));
-				jsev.i("player", (long long)samPlayer);
-				jsev.i("floor_x", (long long)(my->x / 16));
-				jsev.i("floor_y", (long long)(my->y / 16));
-				jsev.i("damage", (long long)samDamage);
-				SAMJs::dispatchEvent(jsev);
+				SamEvent ev("world.on_trap_triggered");
+				ev.s("trap_type", "arrow")
+					.i("uid", my->getUID())
+					.i("player", (targetToAutoHit && targetToAutoHit->behavior == &actPlayer) ? targetToAutoHit->skill[2] : -1)
+					.i("floor_x", (long long)(my->x / 16))
+					.i("floor_y", (long long)(my->y / 16))
+					.i("damage", samDamage);
+				if ( !ev.fire() )
+				{
+					return;
+				}
+				samDamage = (Sint32)std::min(std::max(ev.get("damage", samDamage), 1LL), 32767LL);
 			}
 
 			for ( c = 0; c < 4; c++ )
@@ -274,11 +267,7 @@ void actArrowTrap(Entity* my)
 					entity->flags[PASSABLE] = true;
 
 					// arrow power
-					entity->arrowPower = 17;
-					if ( currentlevel >= 10 )
-					{
-						entity->arrowPower += currentlevel - 10;
-					}
+					entity->arrowPower = samDamage; // S.A.M: 17, one more for every floor past the tenth
 					bool stronger = false;
 					if ( gameModeManager.currentSession.challengeRun.isActive(GameModeManager_t::CurrentSession_t::ChallengeRun_t::CHEVENT_STRONG_TRAPS) )
 					{

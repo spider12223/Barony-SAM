@@ -18,6 +18,7 @@
 #include "../items.hpp"
 #include "../player.hpp"
 #include "sam_races.hpp"   // S.A.M custom races: declared relations on the client
+#include "sam_view.hpp"    // S.A.M: area spells land where the pointer is
 #include "sam_items.hpp"   // "worn_like": a mod's gloves show as a vanilla pair on the casting hands
 #include "magic.hpp"
 #include "../net.hpp"
@@ -439,6 +440,11 @@ void spellcasting_animation_manager_t::setRangeFinderLocation()
 	if ( pitch < 0 || pitch > PI )
 	{
 		pitch = 0;
+	}
+	if ( SAMView::pointing(player) )
+	{
+		// S.A.M: as if looking down at the spot the pointer is on
+		pitch = atan2(*cvar_rangefinderStartZLimit - startz, std::max(8.0, SAMView::pointerDistance(player, startx, starty)));
 	}
 
 	// draw line from the players height and direction until we hit the ground.

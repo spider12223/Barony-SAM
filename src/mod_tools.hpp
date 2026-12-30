@@ -24,6 +24,7 @@ See LICENSE for details.
 #include "scores.hpp"
 #include "entity.hpp"
 #include "ui/Widget.hpp"
+#include "sam_items.hpp"
 #include "sam_monsters.hpp" // mod-declared monster traits (SAMMonsters::traitsForName)
 
 #ifdef USE_LIBCURL
@@ -218,6 +219,12 @@ public:
 						this->type = static_cast<ItemType>(i);
 						return true;
 					}
+				}
+				const int samItem = SAMItems::itemIdForIdString(itemName); // S.A.M: a mod's own item, "ns:item"
+				if ( samItem >= 0 )
+				{
+					this->type = static_cast<ItemType>(samItem);
+					return true;
 				}
 			}
 			else if ( name.compare("status") == 0 )

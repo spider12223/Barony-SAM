@@ -11,6 +11,7 @@
 
 #include "main.hpp"
 #include "game.hpp"
+#include "sam_carry.hpp"   // S.A.M: extra rings
 #include "sam_races.hpp" // S.A.M: a custom race that pushes boulders
 #include "stat.hpp"
 #include "entity.hpp"
@@ -24,8 +25,7 @@
 #include "paths.hpp"
 #include "scores.hpp"
 #include "mod_tools.hpp"
-#include "sam_lua_runtime.hpp"
-#include "sam_js_runtime.hpp"
+#include "sam_event.hpp" // S.A.M scripting hooks
 #include "sam_loot.hpp"       // S.A.M: world.on_fixture_loot for the luckstone a stuck boulder leaves
 
 #define BOULDER_STOPPED my->skill[0]
@@ -1239,8 +1239,7 @@ void actBoulder(Entity* my)
 							{
 								hasRingOfStr = true;
 							}
-							else if ( stats[i]->ring 
-								&& stats[i]->ring->type == ItemType::RING_STRENGTH) 
+							else if ( SAMCarry::ring(stats[i], RING_STRENGTH) )
 							{
                                 hasRingOfStr = true;
                             }
@@ -1657,6 +1656,16 @@ void actBoulder(Entity* my)
 #define BOULDERTRAP_AMBIENCE my->skill[6]
 #define BOULDERTRAPHOLE_INIT my->skill[0]
 
+// S.A.M scripting hook: false when a mod keeps the boulder where it is
+static bool samBoulderMayFall(const Entity* trap)
+{
+	return multiplayer == CLIENT || SamEvent("world.on_boulder_triggered")
+		.i("uid", trap->getUID())
+		.i("floor_x", (long long)(trap->x / 16))
+		.i("floor_y", (long long)(trap->y / 16))
+		.fire();
+}
+
 void actBoulderTrapHole(Entity* my)
 {
 	if ( multiplayer == CLIENT )
@@ -1749,6 +1758,11 @@ void actBoulderTrap(Entity* my)
 		if ( !BOULDERTRAP_FIRED )
 		{
 			int foundTrapdoor = -1;
+			if ( my->boulderTrapRocksToSpawn && !samBoulderMayFall(my) )
+			{
+				my->skill[28] = 1; // nothing happens until its next signal
+				return;
+			}
 			BOULDERTRAP_FIRED = 1;
 			for ( c = 0; c < 4; c++ )
 			{
@@ -1822,20 +1836,6 @@ void actBoulderTrap(Entity* my)
 			if ( foundTrapdoor >= 0 )
 			{
 				playSoundEntity(my, 150, 128);
-				if ( multiplayer != CLIENT )
-				{
-					SAMLua::Event ev;
-					ev.setName("world.on_boulder_triggered");
-					ev.i("floor_x", (long long)(my->x / 16));
-					ev.i("floor_y", (long long)(my->y / 16));
-					SAMLua::dispatchEvent(ev);
-
-					SAMJs::Event jsev;
-					jsev.setName("world.on_boulder_triggered");
-					jsev.i("floor_x", (long long)(my->x / 16));
-					jsev.i("floor_y", (long long)(my->y / 16));
-					SAMJs::dispatchEvent(jsev);
-				}
 				playSoundPlayer(clientnum, 150, 64);
 				for ( c = 0; c < MAXPLAYERS; c++ )
 				{
@@ -1919,6 +1919,11 @@ void actBoulderTrapEast(Entity* my)
 				--my->boulderTrapPreDelay;
 				return;
 			}
+			if ( !samBoulderMayFall(my) )
+			{
+				my->skill[28] = 1; // nothing happens until its next signal
+				return;
+			}
 			playSoundEntity(my, 150, 128);
 			playSoundPlayer(clientnum, 150, 64);
 			for ( c = 0; c < MAXPLAYERS; c++ )
@@ -1929,21 +1934,6 @@ void actBoulderTrapEast(Entity* my)
 				}
 			}
 			my->boulderTrapFired = 1;
-
-			if ( multiplayer != CLIENT )
-			{
-				SAMLua::Event ev;
-				ev.setName("world.on_boulder_triggered");
-				ev.i("floor_x", (long long)(my->x / 16));
-				ev.i("floor_y", (long long)(my->y / 16));
-				SAMLua::dispatchEvent(ev);
-
-				SAMJs::Event jsev;
-				jsev.setName("world.on_boulder_triggered");
-				jsev.i("floor_x", (long long)(my->x / 16));
-				jsev.i("floor_y", (long long)(my->y / 16));
-				SAMJs::dispatchEvent(jsev);
-			}
 
 			c = 0; // direction
 			x = ((int)(my->x)) >> 4;
@@ -2054,6 +2044,11 @@ void actBoulderTrapSouth(Entity* my)
 				--my->boulderTrapPreDelay;
 				return;
 			}
+			if ( !samBoulderMayFall(my) )
+			{
+				my->skill[28] = 1; // nothing happens until its next signal
+				return;
+			}
 			playSoundEntity(my, 150, 128);
 			playSoundPlayer(clientnum, 150, 64);
 			for ( c = 0; c < MAXPLAYERS; c++ )
@@ -2064,21 +2059,6 @@ void actBoulderTrapSouth(Entity* my)
 				}
 			}
 			my->boulderTrapFired = 1;
-
-			if ( multiplayer != CLIENT )
-			{
-				SAMLua::Event ev;
-				ev.setName("world.on_boulder_triggered");
-				ev.i("floor_x", (long long)(my->x / 16));
-				ev.i("floor_y", (long long)(my->y / 16));
-				SAMLua::dispatchEvent(ev);
-
-				SAMJs::Event jsev;
-				jsev.setName("world.on_boulder_triggered");
-				jsev.i("floor_x", (long long)(my->x / 16));
-				jsev.i("floor_y", (long long)(my->y / 16));
-				SAMJs::dispatchEvent(jsev);
-			}
 
 			c = 1; // direction
 			x = ((int)(my->x)) >> 4;
@@ -2189,6 +2169,11 @@ void actBoulderTrapWest(Entity* my)
 				--my->boulderTrapPreDelay;
 				return;
 			}
+			if ( !samBoulderMayFall(my) )
+			{
+				my->skill[28] = 1; // nothing happens until its next signal
+				return;
+			}
 			playSoundEntity(my, 150, 128);
 			playSoundPlayer(clientnum, 150, 64);
 			for ( c = 0; c < MAXPLAYERS; c++ )
@@ -2199,21 +2184,6 @@ void actBoulderTrapWest(Entity* my)
 				}
 			}
 			my->boulderTrapFired = 1;
-
-			if ( multiplayer != CLIENT )
-			{
-				SAMLua::Event ev;
-				ev.setName("world.on_boulder_triggered");
-				ev.i("floor_x", (long long)(my->x / 16));
-				ev.i("floor_y", (long long)(my->y / 16));
-				SAMLua::dispatchEvent(ev);
-
-				SAMJs::Event jsev;
-				jsev.setName("world.on_boulder_triggered");
-				jsev.i("floor_x", (long long)(my->x / 16));
-				jsev.i("floor_y", (long long)(my->y / 16));
-				SAMJs::dispatchEvent(jsev);
-			}
 
 			c = 2; // direction
 			x = ((int)(my->x)) >> 4;
@@ -2324,6 +2294,11 @@ void actBoulderTrapNorth(Entity* my)
 				--my->boulderTrapPreDelay;
 				return;
 			}
+			if ( !samBoulderMayFall(my) )
+			{
+				my->skill[28] = 1; // nothing happens until its next signal
+				return;
+			}
 			playSoundEntity(my, 150, 128);
 			playSoundPlayer(clientnum, 150, 64);
 			for ( c = 0; c < MAXPLAYERS; c++ )
@@ -2334,21 +2309,6 @@ void actBoulderTrapNorth(Entity* my)
 				}
 			}
 			my->boulderTrapFired = 1;
-
-			if ( multiplayer != CLIENT )
-			{
-				SAMLua::Event ev;
-				ev.setName("world.on_boulder_triggered");
-				ev.i("floor_x", (long long)(my->x / 16));
-				ev.i("floor_y", (long long)(my->y / 16));
-				SAMLua::dispatchEvent(ev);
-
-				SAMJs::Event jsev;
-				jsev.setName("world.on_boulder_triggered");
-				jsev.i("floor_x", (long long)(my->x / 16));
-				jsev.i("floor_y", (long long)(my->y / 16));
-				SAMJs::dispatchEvent(jsev);
-			}
 
 			c = 3; // direction
 			x = ((int)(my->x)) >> 4;

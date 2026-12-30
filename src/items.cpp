@@ -16,6 +16,7 @@
 #include "sam_items.hpp" // custom items in random loot generation
 #include "sam_item_data.hpp" // S.A.M: what a mod wrote on one item
 #include "sam_tuning.hpp" // S.A.M: a player's attack speed
+#include "sam_carry.hpp"  // S.A.M: extra rings
 #include "sam_loot.hpp"  // S.A.M: loot tables, roll context and the loot events (sam_loot.hpp)
 #include "sam_races.hpp" // S.A.M: a custom race that can open tins by hand
 #include "messages.hpp"
@@ -30,9 +31,7 @@
 #include "net.hpp"
 #include "player.hpp"
 #include "mod_tools.hpp"
-#include "sam_lua_runtime.hpp"
 #include "sam_event.hpp"      // SamEvent: one build, both runtimes
-#include "sam_js_runtime.hpp"
 #include "sam_mp_input.hpp"   // a joiner's Use/equip/identify decided and reported where it counts
 
 #include <assert.h>
@@ -1291,7 +1290,7 @@ char* Item::description() const
 Category itemCategory(const Item* const item)
 {
 	// NUM_ITEM_SLOTS (not NUMITEMS) so S.A.M custom items (type >= 5000) report their
-	// real category (e.g. ARMOR for a shield) instead of being mis-read as GEM — which
+	// real category (e.g. ARMOR for a shield) instead of being mis-read as GEM -- which
 	// otherwise breaks the equip string + the "Equip" context-menu option.
 	if ( !item || item->type < 0 || item->type >= NUM_ITEM_SLOTS )
 	{
@@ -2215,7 +2214,7 @@ bool dropItem(Item* const item, const int player, const bool notifyMessage, cons
 
 // S.A.M host helper: spawn a ground item Entity at map tile (tx,ty), mirroring the
 // actItem spawn block in dropItemMonster but at an arbitrary tile center. The entity
-// carries the item purely as primitives in skill[10..15] — no Item* is allocated.
+// carries the item purely as primitives in skill[10..15] -- no Item* is allocated.
 // Returns the new Entity* (nullptr on a bad tile). Server-authoritative: the
 // UPDATENEEDED flag replicates the new ground item to clients. Used by sam_spawn_item.
 Entity* spawnGroundItem(ItemType type, Status status, Sint16 beatitude, Sint16 count, int tx, int ty)
@@ -2748,15 +2747,10 @@ EquipItemResult equipItem(Item* const item, Item** const slot, const int player,
 				slot == &stats[player]->ring        ? "ring"        :
 				slot == &stats[player]->mask        ? "mask"        : "unknown";
 
-			SAMLua::Event ev;
+			SamEvent ev;
 			ev.setName("player.on_equip").i("player", player)
 				.i("item_type", (int)item->type).s("slot", samSlot);
-			SAMLua::dispatchEvent(ev);
-
-			SAMJs::Event jsev;
-			jsev.setName("player.on_equip").i("player", player)
-				.i("item_type", (int)item->type).s("slot", samSlot);
-			SAMJs::dispatchEvent(jsev);
+			ev.fire();
 		}
 		return EQUIP_ITEM_SUCCESS_NEWITEM;
 	}
@@ -2896,15 +2890,10 @@ EquipItemResult equipItem(Item* const item, Item** const slot, const int player,
 				slot == &stats[player]->ring        ? "ring"        :
 				slot == &stats[player]->mask        ? "mask"        : "unknown";
 
-			SAMLua::Event ev;
+			SamEvent ev;
 			ev.setName("player.on_unequip").i("player", player)
 				.i("item_type", samUneqType).i("item_count", samUneqCount).s("slot", samSlot);
-			SAMLua::dispatchEvent(ev);
-
-			SAMJs::Event jsev;
-			jsev.setName("player.on_unequip").i("player", player)
-				.i("item_type", samUneqType).i("item_count", samUneqCount).s("slot", samSlot);
-			SAMJs::dispatchEvent(jsev);
+			ev.fire();
 		}
 		return EQUIP_ITEM_SUCCESS_UNEQUIP;
 	}
@@ -3122,7 +3111,7 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 			}
 		}
 
-		// S.A.M scripting hook: player.on_before_equip — the player is about to wear or
+		// S.A.M scripting hook: player.on_before_equip -- the player is about to wear or
 		// wield something. CANCELLABLE, and this is the one place to do it: useItem has
 		// ~30 separate equipItem call sites, so checking here covers every slot at once
 		// instead of threading a flag through all of them.
@@ -3145,6 +3134,9 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 				return;
 			}
 		}
+		// Before the ring slot's own equipItem and before the host hears of it: an extra ring is no
+		// change to the ring slot. The host sees it in the copy of this backpack.
+		if ( SAMCarry::useRing(*item, player) ) { return; }
 	}
 
 	if ( item->type >= NUMITEMS && item->type < NUM_ITEM_SLOTS )
@@ -3177,7 +3169,7 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 				case EQUIPPABLE_IN_SLOT_CLOAK:       eqslot = &stats[player]->cloak; break;
 				case EQUIPPABLE_IN_SLOT_AMULET:      eqslot = &stats[player]->amulet; break;
 				case EQUIPPABLE_IN_SLOT_RING:        eqslot = &stats[player]->ring; break;
-				default: break; // NO_EQUIP custom item — nothing to equip
+				default: break; // NO_EQUIP custom item -- nothing to equip
 			}
 			if ( eqslot ) { equipItemResult = equipItem(item, eqslot, player, checkInventorySpaceForPaperDoll); }
 		}
@@ -4315,7 +4307,7 @@ Item* itemPickup(const int player, Item* const item, Item* addToSpecificInventor
 		return nullptr;
 	}
 
-	// S.A.M scripting hook: player.on_before_item_pickup — fires BEFORE the item enters the
+	// S.A.M scripting hook: player.on_before_item_pickup -- fires BEFORE the item enters the
 	// inventory. Distinct from the existing player.on_item_pickup (actitem.cpp), which is a
 	// notification fired AFTER a successful world pickup: two different moments deserve two
 	// different names, and sharing one meant handlers ran twice on disjoint payloads.
@@ -5060,7 +5052,7 @@ bool itemIsEquipped(const Item* const item, const int player)
 		return true;
 	}
 
-	return false;
+	return SAMCarry::isExtraRing(item, player); // S.A.M
 }
 
 /*-------------------------------------------------------------------------------
@@ -6530,10 +6522,10 @@ int Item::buyValue(const int player) const
 
 	if ( itemTypeIsQuiver(type) )
 	{
-		return std::max(value, this->getGoldValue()) * count;
+		return SAMTuning::price(player, SAMTuning::BUY_PRICE, std::max(value, this->getGoldValue()) * count); // S.A.M: sam_set_shop_prices
 	}
 
-	return std::max(value, this->getGoldValue());
+	return SAMTuning::price(player, SAMTuning::BUY_PRICE, std::max(value, this->getGoldValue()));
 }
 
 /*-------------------------------------------------------------------------------
@@ -6583,10 +6575,10 @@ int Item::sellValue(const int player) const
 
 	if ( itemTypeIsQuiver(type) )
 	{
-		return std::min(value, this->getGoldValue()) * count;
+		return SAMTuning::price(player, SAMTuning::SELL_PRICE, std::min(value, this->getGoldValue()) * count);
 	}
 
-	return std::min(value, this->getGoldValue());
+	return SAMTuning::price(player, SAMTuning::SELL_PRICE, std::min(value, this->getGoldValue()));
 }
 
 /*-------------------------------------------------------------------------------
@@ -7843,7 +7835,7 @@ static real_t samVanillaRangedSpeed(const Stat* const myStats)
 		}
 	}
 
-	if ( myStats->weapon->type == LONGBOW )
+	if ( samAttackLike(myStats->weapon->type) == LONGBOW )
 	{
 		bowModifier = 1.25;
 	}
@@ -7857,22 +7849,22 @@ static real_t samVanillaRangedSpeed(const Stat* const myStats)
 	{
 		bowModifier = 0.75;
 	}
-	else if ( myStats->weapon->type == COMPOUND_BOW )
+	else if ( samAttackLike(myStats->weapon->type) == COMPOUND_BOW )
 	{
 		bowModifier = 0.75;
 		arrowModifier /= 2;
 	}
-	else if ( myStats->weapon->type == SLING )
+	else if ( samAttackLike(myStats->weapon->type) == SLING )
 	{
 		bowModifier = 0.75;
 		arrowModifier = 0.0; // no impact on slings.
 	}
-	else if ( myStats->weapon->type == CROSSBOW
+	else if ( samAttackLike(myStats->weapon->type) == CROSSBOW
 		|| myStats->weapon->type == BLACKIRON_CROSSBOW )
 	{
 		arrowModifier /= 2;
 	}
-	else if ( myStats->weapon->type == HEAVY_CROSSBOW )
+	else if ( samAttackLike(myStats->weapon->type) == HEAVY_CROSSBOW )
 	{
 		bowModifier = 0.4;
 		return std::max(0.1, bowModifier + arrowModifier + equipmentModifier);
@@ -7902,7 +7894,7 @@ bool rangedWeaponUseQuiverOnAttack(const Stat* const myStats)
 		return false;
 	}
 
-	if ( myStats->shield && itemTypeIsQuiver(myStats->shield->type) && !(myStats->weapon && myStats->weapon->type == SLING) )
+	if ( myStats->shield && itemTypeIsQuiver(myStats->shield->type) && !(myStats->weapon && samAttackLike(myStats->weapon->type) == SLING) )
 	{
 		return true;
 	}
@@ -8195,7 +8187,8 @@ void playerTryEquipItemAndUpdateServer(const int player, Item* const item, bool 
 void clientSendAppearanceUpdateToServer(const int player, Item* item, const bool onIdentify)
 {
 	if ( multiplayer != CLIENT ) { return; }
-	if ( !item || !itemIsEquipped(item, player) || items[item->type].item_slot == NO_EQUIP )
+	if ( !item || !itemIsEquipped(item, player) || items[item->type].item_slot == NO_EQUIP
+		|| SAMCarry::isExtraRing(item, player) ) // S.A.M: the host would take it for the one in the ring slot
 	{
 		return;
 	}
@@ -8218,7 +8211,8 @@ void clientSendAppearanceUpdateToServer(const int player, Item* item, const bool
 void clientSendItemTypeUpdateToServer(const int player, Item* item, ItemType prevItemType)
 {
 	if ( multiplayer != CLIENT ) { return; }
-	if ( !item || !itemIsEquipped(item, player) || items[item->type].item_slot == NO_EQUIP )
+	if ( !item || !itemIsEquipped(item, player) || items[item->type].item_slot == NO_EQUIP
+		|| SAMCarry::isExtraRing(item, player) ) // S.A.M: the host would take it for the one in the ring slot
 	{
 		return;
 	}

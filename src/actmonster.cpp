@@ -16,6 +16,8 @@
 #include "entity.hpp"
 #include "items.hpp"
 #include "monster.hpp"
+#include "sam_carry.hpp"   // S.A.M: extra rings
+#include "sam_grab.hpp"    // S.A.M: a carried creature
 #include "sam_monsters.hpp" // custom body hitbox override
 #include "engine/audio/sound.hpp"
 #include "shops.hpp"
@@ -34,9 +36,8 @@
 #include "sam_lua_runtime.hpp"
 #include "sam_bodies.hpp"   // hostAnnounce: tell clients what this monster looks like
 #include "sam_mp_entities.hpp" // an invisibility effect ending must reach the clients
-#include "sam_races.hpp"     // S.A.M custom races — declared shop disposition
+#include "sam_races.hpp"     // S.A.M custom races -- declared shop disposition
 #include "sam_event.hpp"      // SamEvent: one build, both runtimes
-#include "sam_js_runtime.hpp"
 #include "sam_rules.hpp"       // S.A.M stat modifiers: a monster's SPEED
 #include "sam_loot.hpp"        // S.A.M: the "monster" roll context around a species init, and world.on_monster_inventory
 #include "sam_test.hpp"
@@ -3079,6 +3080,7 @@ void actMonster(Entity* my)
 	// always written by the time creation returns. Costs one hash-set lookup per monster per
 	// tick, and returns on the first compare when no mod declares a body.
 	SAMBodies::hostAnnounce(my);
+	SAMGrab::act(my, myStats); // S.A.M: held in somebody's hands, or thrown
 
 	if ( SAMLua::anyMonsterBehaviors() )
 	{
@@ -3855,15 +3857,10 @@ void actMonster(Entity* my)
 			const long long samKillerUid  = (long long)myStats->killer_uid;
 			const long long samDiedFloor  = (long long)currentlevel;
 
-			SAMLua::Event ev;
+			SamEvent ev;
 			ev.setName("on_monster_died").i("monster_uid", samDiedUid).i("monster_type", samDiedType)
 				.i("killer_uid", samKillerUid).i("floor", samDiedFloor);
-			SAMLua::dispatchEvent(ev);
-
-			SAMJs::Event jsev;
-			jsev.setName("on_monster_died").i("monster_uid", samDiedUid).i("monster_type", samDiedType)
-				.i("killer_uid", samKillerUid).i("floor", samDiedFloor);
-			SAMJs::dispatchEvent(jsev);
+			ev.fire();
 		}
 		SAMParty::onDeath(my, myStats); // S.A.M: a party member may come back next floor (before the gear drops)
 
@@ -4548,7 +4545,7 @@ void actMonster(Entity* my)
 			if ( tempentity != nullptr && tempentity != my )
 			{
 				Stat* tempstats = tempentity->getStats();
-				if ( tempstats && tempstats->ring && tempstats->ring->type == RING_CONFLICT )
+				if ( SAMCarry::ring(tempstats, RING_CONFLICT) )
 				{
 					int conflictRange = 5 * TOUCHRANGE;
 					if ( sqrt(pow(my->x - tempentity->x, 2) + pow(my->y - tempentity->y, 2)) < conflictRange )
@@ -6556,7 +6553,7 @@ timeToGoAgain:
 							{
 								chaseRange = 32;
 							}
-							if ( myStats->weapon && (myStats->weapon->type == TOOL_WHIP || myStats->weapon->type == STEEL_FLAIL) )
+							if ( myStats->weapon && (samAttackLike(myStats->weapon->type) == TOOL_WHIP || samAttackLike(myStats->weapon->type) == STEEL_FLAIL) )
 							{
 								chaseRange = TOUCHRANGE;
 							}
@@ -10488,6 +10485,8 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 	Stat* hitstats = nullptr;
 	int charge = 1;
 
+	if ( SAMMonsters::holdsBack(getUID()) ) { return; } // S.A.M: sam_set_monster_tactics attacks = false
+
 	if (myStats->type == MINOTAUR) {
 	    if (checkFriend(target)) {
 	        // I don't know why this happens,
@@ -10652,12 +10651,12 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 	{
 		meleeDist = TOUCHRANGE - 1;
 	}
-	if ( myStats->weapon && myStats->weapon->type == TOOL_WHIP )
+	if ( myStats->weapon && samAttackLike(myStats->weapon->type) == TOOL_WHIP )
 	{
 		meleeDist = std::max(meleeDist, (int)(STRIKERANGE * 1.5));
 		strikeRange = (int)(STRIKERANGE * 1.5);
 	}
-	else if ( myStats->weapon && myStats->weapon->type == STEEL_FLAIL )
+	else if ( myStats->weapon && samAttackLike(myStats->weapon->type) == STEEL_FLAIL )
 	{
 		meleeDist = std::max(meleeDist, (int)(STRIKERANGE * 1.5));
 		strikeRange = (int)(STRIKERANGE * 1.5);
@@ -10671,17 +10670,17 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 		real_t bow = 1;
 		if ( hasrangedweapon && myStats->weapon )
 		{
-			if ( (myStats->weapon->type == SLING 
-					|| myStats->weapon->type == SHORTBOW 
+			if ( (samAttackLike(myStats->weapon->type) == SLING 
+					|| samAttackLike(myStats->weapon->type) == SHORTBOW 
 					|| myStats->weapon->type == BONE_SHORTBOW
 					|| myStats->weapon->type == ARTIFACT_BOW
-					|| myStats->weapon->type == LONGBOW
+					|| samAttackLike(myStats->weapon->type) == LONGBOW
 					|| myStats->weapon->type == BRANCH_BOW
 					|| myStats->weapon->type == BRANCH_BOW_INFECTED
-					|| myStats->weapon->type == COMPOUND_BOW) )
+					|| samAttackLike(myStats->weapon->type) == COMPOUND_BOW) )
 			{
 				bow = 2;
-				if ( myStats->weapon->type == COMPOUND_BOW )
+				if ( samAttackLike(myStats->weapon->type) == COMPOUND_BOW )
 				{
 					bow = 1.5;
 				}
@@ -10693,7 +10692,7 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 					}
 				}
 			}
-			else if ( myStats->weapon->type == CROSSBOW || myStats->weapon->type == BLACKIRON_CROSSBOW )
+			else if ( samAttackLike(myStats->weapon->type) == CROSSBOW || myStats->weapon->type == BLACKIRON_CROSSBOW )
 			{
 				if ( myStats->shield && itemTypeIsQuiver(myStats->shield->type) )
 				{
@@ -10703,7 +10702,7 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 					}
 				}
 			}
-			else if ( myStats->weapon->type == HEAVY_CROSSBOW )
+			else if ( samAttackLike(myStats->weapon->type) == HEAVY_CROSSBOW )
 			{
 				bow = 1.5;
 			}
@@ -10751,7 +10750,7 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 				}
 			}
 		}
-		else if ( myStats->weapon && myStats->weapon->type == STEEL_FLAIL )
+		else if ( myStats->weapon && samAttackLike(myStats->weapon->type) == STEEL_FLAIL )
 		{
 			if ( this->monsterAttack == MONSTER_POSE_FLAIL_SWING )
 			{
@@ -14928,7 +14927,7 @@ int Entity::getMonsterEffectiveDistanceOfRangedWeapon(Item* weapon)
 		return sightranges[SPELLBOT];
 	}
 
-	switch ( weapon->type )
+	switch ( samAttackLike(weapon->type) )
 	{
 		case SLING:
 		case CROSSBOW:

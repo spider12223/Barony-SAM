@@ -1534,7 +1534,7 @@ void messagePlayerMonsterEvent(int player, Uint32 color, Stat& monsterStats, con
 char const * playerClassLangEntry(int classnum, int playernum);
 
 //Some testing functions/commands.
-Entity* summonChest(long x, long y);
+Entity* summonChest(long x, long y, bool samEmpty = false); // S.A.M: a script's chest starts empty
 
 //Various settings variables regarding entities.
 extern bool flickerLights;
