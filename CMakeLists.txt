@@ -193,7 +193,9 @@ endif()
 
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_SOURCE_DIR}/cmake/Modules/")
 
-set(CMAKE_OSX_ARCHITECTURES x86_64)
+if (NOT CMAKE_OSX_ARCHITECTURES) # S.A.M: Apple Silicon too
+	set(CMAKE_OSX_ARCHITECTURES x86_64)
+endif()
 
 if (EDITOR_ENABLED)
 	set(EDITOR_EXE_NAME "editor" CACHE STRING "Editor executable name")
