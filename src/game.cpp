@@ -296,7 +296,7 @@ real_t getFPSScale(real_t baseFPS)
 	}
 	else
 	{
-		return baseFPS / (std::max(1U, (unsigned int)fps));
+		return baseFPS / (std::max(1U, (unsigned int)SAMTest::fps(fps))); // S.A.M: a sped-up test run counts in game time
 	}
 #else
 	return baseFPS / (std::max(1U, (unsigned int)fps));

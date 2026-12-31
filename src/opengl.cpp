@@ -2752,6 +2752,7 @@ unsigned int GO_GetPixelU32(int x, int y, view_t& camera)
 #ifndef EDITOR
     float fogDistance = *cvar_fogDistance;
     *cvar_fogDistance = 0.f;
+    SAMTest::Looking samLooking; // S.A.M: a test run draws nothing else
 #endif
 	if (dirty) {
         GL_CHECK_ERR(glClearColor(0.f, 0.f, 0.f, 0.f));
