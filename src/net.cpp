@@ -2979,6 +2979,23 @@ static void samForgetOldGoods()
 	if ( samEarlyGoods.first && ticks - samEarlyGoodsTick > 5 * TICKS_PER_SECOND ) { list_FreeAll(&samEarlyGoods); }
 }
 
+// The same for a chest: what is in it can come before the message that opens it, or that shows another stash in it.
+// Both name the page they belong to (SAMCarry::newPage; none without mods).
+struct SamEarlyThing { Uint8 page; Uint32 tick; Item* item; };
+static std::vector<SamEarlyThing> samEarlyThings;
+static Uint8 samChestPage = 0;
+static void samTakeEarlyThings()
+{
+	auto kept = samEarlyThings.begin();
+	for ( auto& t : samEarlyThings )
+	{
+		if ( t.page == samChestPage && openedChest[clientnum] ) { addItemToChestClientside(clientnum, t.item, true, nullptr); }
+		else if ( ticks - t.tick > 10 * TICKS_PER_SECOND ) { free(t.item); }
+		else { *kept++ = t; }
+	}
+	samEarlyThings.erase(kept, samEarlyThings.end());
+}
+
 static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 
 	// S.A.M: a mod-defined packet. One generic envelope so mods can send their own data
@@ -6351,6 +6368,8 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 			players[clientnum]->GUI.activateModule(Player::GUI_t::MODULE_CHEST);
 			bool voidChest = net_packet->data[8] == 0 ? false : true;
 			players[clientnum]->inventoryUI.chestGUI.openChest(voidChest);
+			samChestPage = net_packet->len > 9 ? net_packet->data[9] : 0; // S.A.M
+			if ( samChestPage ) { samTakeEarlyThings(); }
 		}
 	}},
 
@@ -6374,6 +6393,12 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 		bool forceNewStack = net_packet->data[25] ? true : false;
 		newitem->x = (Sint8)net_packet->data[26];
 		newitem->y = (Sint8)net_packet->data[27];
+		const Uint8 samPage = net_packet->len > 28 ? net_packet->data[28] : 0; // S.A.M
+		if ( samPage && (samPage != samChestPage || !openedChest[clientnum]) )
+		{
+			samEarlyThings.push_back({ samPage, ticks, newitem });
+			return;
+		}
 		addItemToChestClientside(clientnum, newitem, forceNewStack, nullptr);
 	}},
 

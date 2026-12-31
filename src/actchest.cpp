@@ -1144,9 +1144,11 @@ void Entity::actChest()
 						strcpy((char*)net_packet->data, "CHST");  //Chest.
 						SDLNet_Write32((Uint32)getUID(), &net_packet->data[4]); //Give the client the UID.
 						net_packet->data[8] = chestVoidState != 0 ? 1 : 0;
+						const Uint8 samPage = SAMCarry::newPage(); // S.A.M: what is in it can arrive first
+						net_packet->data[9] = samPage;
 						net_packet->address.host = net_clients[chestclicked - 1].host;
 						net_packet->address.port = net_clients[chestclicked - 1].port;
-						net_packet->len = 9;
+						net_packet->len = samPage ? 10 : 9;
 						sendPacketSafe(net_sock, -1, net_packet, chestclicked - 1);
 						for (node = inventory->first; node != NULL; node = node->next)
 						{
@@ -1161,9 +1163,10 @@ void Entity::actChest()
 							net_packet->data[25] = 1; //forceNewStack ? 1 : 0;
 							net_packet->data[26] = (Sint8)item->x;
 							net_packet->data[27] = (Sint8)item->y;
+							net_packet->data[28] = samPage;
 							net_packet->address.host = net_clients[chestclicked - 1].host;
 							net_packet->address.port = net_clients[chestclicked - 1].port;
-							net_packet->len = 28;
+							net_packet->len = samPage ? 29 : 28;
 							sendPacketSafe(net_sock, -1, net_packet, chestclicked - 1);
 						}
 					}

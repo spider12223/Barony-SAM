@@ -195,6 +195,10 @@ list(APPEND GAME_SOURCES ${SAM_LUA54_SOURCES})
 # CMakeLists (per-file COMPILE_FLAGS don't cross the src/ -> barony-target
 # directory-scope boundary).
 list(APPEND GAME_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/quickjs/quickjs-amalgam.c")
+# S.A.M: what only Linux and macOS need (an older Steam library, the folder window)
+if (NOT WIN32)
+	list(APPEND GAME_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../../SAM-Framework/framework/unix/sam_unix.cpp")
+endif()
 
 list(APPEND EDITOR_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/main.cpp"
