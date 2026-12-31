@@ -705,6 +705,7 @@ if (GAME_ENABLED)
 	#target_link_libraries(barony -lpng -lfmodex) Mingw, not Visual Studio.
   endif()
   target_link_libraries(barony ${EXTRA_LIBS}) #Apple needs this for OpenGL to work.
+  target_link_libraries(barony ${CMAKE_DL_LIBS}) # S.A.M: dlsym, which older Linux systems keep in a library of its own
 
   if (OPENAL)
 	target_link_libraries(barony ${OPENAL_LIBRARY})
